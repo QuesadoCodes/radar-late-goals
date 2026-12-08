@@ -82,31 +82,41 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
                 )
 
     # ------------------------------------------------------------------
-    # CENÁRIO B — Superfavorito (<= 1.45) Empatando ou Vencendo
+    # CENÁRIO B — Superfavorito (<= 1.45) ou Favorito Forte (<= 1.65) Empatando ou Vencendo
     # ------------------------------------------------------------------
-    if fav_lado in ("home", "away") and fav_odd is not None and fav_odd <= 1.45:
+    if fav_lado in ("home", "away") and fav_odd is not None and fav_odd <= 1.65:
         gols_fav = home_g if fav_lado == "home" else away_g
         gols_adv = away_g if fav_lado == "home" else home_g
         sot_fav = sot_h if fav_lado == "home" else sot_a
+        bc_fav = stats["big_chances"]["home"] if fav_lado == "home" else stats["big_chances"]["away"]
+        sib_fav = stats["shots_inside_box"]["home"] if fav_lado == "home" else stats["shots_inside_box"]["away"]
 
         placar_valido_b = (
             (gols_fav == 0 and gols_adv == 0)
             or (gols_fav == 1 and gols_adv == 1)
             or (gols_fav, gols_adv) in ((1, 0), (2, 0), (2, 1), (3, 0))
         )
+        pressao_b_ok = (sot_fav >= 2) or (bc_fav >= 1 and sib_fav >= 2)
+
         if placar_valido_b:
-            if sot_fav >= 2 and media_comb > total_gols:
+            if pressao_b_ok and media_comb > total_gols:
                 situacao = "Empatando" if gols_fav == gols_adv else "Vencendo"
+                is_super = fav_odd <= 1.45
+                rotulo_forca = "Superfavorito" if is_super else "Favorito Forte"
+                badge_forca = "SUPERFAV" if is_super else "FAV FORTE"
                 return (
                     {
                         "codigo": "B",
                         "filtro": "superfavorito",
-                        "nome": f"Superfavorito {situacao}",
-                        "badge": f"SUPERFAV {situacao.upper()}",
+                        "nome": f"{rotulo_forca} {situacao}",
+                        "badge": f"{badge_forca} {situacao.upper()}",
                         "cor_tema": "amarelo",
                         "lado_chave": fav_lado,
                         "sot_chave": sot_fav,
-                        "is_superfavorito": True,
+                        "bc_chave": bc_fav,
+                        "sib_chave": sib_fav,
+                        "pressao_por_chance_area": sot_fav < 2,
+                        "is_superfavorito": is_super,
                         "situacao_b": situacao.lower(),
                         "deficit_gols": deficit_gols,
                         "media_combinada": media_comb,
@@ -116,7 +126,7 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
                 )
             else:
                 motivos_rejeicao.append(
-                    f"Cenário B incompleto (Chutes no alvo 2ºT superf={sot_fav}, média={media_comb} vs gols={total_gols})"
+                    f"Cenário B incompleto (2ºT fav: Chutes alvo={sot_fav}, G.Chances={bc_fav}, Área={sib_fav}; média={media_comb} vs gols={total_gols})"
                 )
 
     # ------------------------------------------------------------------
@@ -189,8 +199,11 @@ def _calcular_score(partida: Dict[str, Any], cenario: Dict[str, Any]) -> Tuple[i
         if diff == 1:
             pts_cenario += 2
     elif cod == "B":
-        pts_cenario = 28 if cenario.get("situacao_b") == "empatando" else 23
-        fav_odd = partida["odds_pre"].get("favorito_odd") or 1.45
+        if cenario["is_superfavorito"]:
+            pts_cenario = 28 if cenario.get("situacao_b") == "empatando" else 24
+        else:
+            pts_cenario = 25 if cenario.get("situacao_b") == "empatando" else 22
+        fav_odd = partida["odds_pre"].get("favorito_odd") or 1.65
         if fav_odd <= 1.30:
             pts_cenario += 2
     else:  # C
@@ -202,11 +215,13 @@ def _calcular_score(partida: Dict[str, Any], cenario: Dict[str, Any]) -> Tuple[i
     pts_cenario = int(_clamp(pts_cenario, 0, 30))
 
     # 2. Pressão ao Vivo no 2ºT (até 34 pts)
+    total_shots_2t = stats.get("total_shots", {}).get("total", 0)
     pts_sot = min(14.0, sot_total * 2.2 + sot_chave * 1.1)
-    pts_bc = min(9.0, bc_total * 4.0)
-    pts_sib = min(7.0, sib_total * 1.0)
+    pts_bc = min(11.0, bc_total * 5.5)
+    pts_sib = min(9.0, sib_total * 1.6)
+    pts_ts = min(4.0, total_shots_2t * 0.5)
     pts_da = min(4.0, da_total * 0.12)
-    pts_pressao = int(round(_clamp(pts_sot + pts_bc + pts_sib + pts_da, 0, 34)))
+    pts_pressao = int(round(_clamp(pts_sot + pts_bc + pts_sib + pts_ts + pts_da, 0, 34)))
 
     # 3. Histórico & Déficit (até 28 pts)
     pts_2t = _clamp((pct_2t_comb - 50.0) * 0.22, 0.0, 10.0)
@@ -342,9 +357,17 @@ def _gerar_diagnostico(partida: Dict[str, Any], cenario: Dict[str, Any]) -> List
         )
     elif cenario["codigo"] == "B":
         acao = "empatando em" if cenario.get("situacao_b") == "empatando" else "vencendo por"
+        rotulo_forca = "Superfavorito" if cenario["is_superfavorito"] else "Favorito forte"
+        if cenario.get("pressao_por_chance_area"):
+            pressao_txt = (
+                f"{cenario.get('bc_chave', 0)} grande(s) chance(s) e "
+                f"{cenario.get('sib_chave', 0)} finalizações na área no 2º tempo"
+            )
+        else:
+            pressao_txt = f"{cenario['sot_chave']} chutes no alvo no 2º tempo"
         motivos.append(
-            f"Superfavorito {fav_nome} (Odd pré {fav_odd:.2f}) {acao} {placar}, mantendo ritmo ofensivo com "
-            f"{cenario['sot_chave']} chutes no alvo no 2º tempo e média combinada ({cenario['media_combinada']:.2f}) acima do placar atual."
+            f"{rotulo_forca} {fav_nome} (Odd pré {fav_odd:.2f}) {acao} {placar}, mantendo ritmo ofensivo com "
+            f"{pressao_txt} e média combinada ({cenario['media_combinada']:.2f}) acima do placar atual."
         )
     else:
         partes_pressao = [f"{sot_total} chutes no alvo"]
@@ -439,15 +462,16 @@ def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
     deficit = float(cenario["deficit_gols"])
 
     radar_destino: Optional[str] = None
-    # RADAR 60 MIN (Janela: 55' a 65'): Score >= 65/100
-    if 55 <= minuto <= 65:
+    # RADAR 60 MIN (Janela: 55' a 67'): Score >= 65/100
+    if 55 <= minuto <= 67:
         if score >= 65:
             radar_destino = "radar_60"
         else:
             motivos_rejeicao.append(f"Radar 60': Score {score}/100 abaixo do mínimo (65).")
     # RADAR 70 MIN (Janela: 68' a 78'): critérios rígidos + Score >= 75/100
     elif 68 <= minuto <= 78:
-        pressao_rigida_70 = (sot_total >= 3) or (bc_total >= 1 and sot_total >= 2)
+        sib_total = stats["shots_inside_box"]["total"]
+        pressao_rigida_70 = (sot_total >= 3) or (bc_total >= 1 and (sot_total >= 2 or sib_total >= 3))
         deficit_claro_70 = deficit >= 1.0
         if score >= 75 and pressao_rigida_70 and deficit_claro_70:
             radar_destino = "radar_70"
@@ -461,7 +485,7 @@ def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
             if not deficit_claro_70:
                 motivos_rejeicao.append(f"Radar 70': Déficit de gols ({deficit:.2f}) abaixo de 1.0.")
     else:
-        motivos_rejeicao.append(f"Fora das janelas ativas (minuto {minuto}'; janelas: 55'-65' e 68'-78').")
+        motivos_rejeicao.append(f"Fora das janelas ativas (minuto {minuto}'; janelas: 55'-67' e 68'-78').")
 
     if radar_destino is None:
         return {

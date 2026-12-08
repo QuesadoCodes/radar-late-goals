@@ -168,7 +168,7 @@ async def get_radar_60(forcar: bool = Query(default=False)) -> JSONResponse:
     return JSONResponse(
         content={
             "radar": "60",
-            "janela": "55'-65'",
+            "janela": "55'-67'",
             "score_minimo": 65,
             "jogos": dados["radar_60"],
             "total": len(dados["radar_60"]),
