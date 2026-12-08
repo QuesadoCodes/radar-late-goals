@@ -42,6 +42,36 @@ logger = logging.getLogger("radar_late_goals.api")
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
+
+def _carregar_env_local() -> None:
+    """Carrega variáveis de um arquivo .env local na raiz do projeto (se existir)."""
+    env_path = BASE_DIR / ".env"
+    if not env_path.exists():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except Exception as exc:
+        logger.warning("Não foi possível ler .env local: %s", exc)
+
+
+_carregar_env_local()
+
+
+def _ia_provider_ativo() -> Optional[str]:
+    if os.environ.get("GROQ_API_KEY", "").strip():
+        return "groq"
+    if os.environ.get("GEMINI_API_KEY", "").strip():
+        return "gemini"
+    return None
+
 app = FastAPI(
     title="Radar Late Goals (60' & 70')",
     description="Detecção ao vivo de entradas Late Goals (+1 gol) via Sofascore com cálculo de EV e análise tática.",
@@ -85,7 +115,7 @@ _state: Dict[str, Any] = {
             "atualizado_em": None,
             "erro": None,
             "total_varreduras": 0,
-            "ia_gemini_ativa": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+            "ia_provider": _ia_provider_ativo(),
         },
     },
 }
@@ -172,7 +202,7 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
                     "atualizado_em": bruto["atualizado_em"],
                     "erro": bruto["erro"],
                     "total_varreduras": _state["total_varreduras"],
-                    "ia_gemini_ativa": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+                    "ia_provider": _ia_provider_ativo(),
                 },
             }
             _state["dados"] = payload
@@ -245,18 +275,7 @@ def _atualizar_watchlist_sincrona(event_ids: List[int]) -> List[Dict[str, Any]]:
     return acompanhados
 
 
-def _chamar_gemini_analise(partida: Dict[str, Any], analise_base: Dict[str, Any]) -> Optional[str]:
-    """
-    Opcional: se GEMINI_API_KEY estiver configurada no ambiente, gera um parecer tático
-    em linguagem natural usando Google Gemini Flash (tier gratuito disponível no AI Studio).
-    """
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        return None
-
-    modelo = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}"
-
+def _montar_prompt_ia(partida: Dict[str, Any], analise_base: Dict[str, Any]) -> str:
     contexto = {
         "jogo": f"{partida['mandante']['nome']} {partida['placar']} {partida['visitante']['nome']}",
         "liga": partida["liga"],
@@ -270,15 +289,73 @@ def _chamar_gemini_analise(partida: Dict[str, Any], analise_base: Dict[str, Any]
         "deltas_recentes": analise_base["deltas"],
         "impacto_vermelho": analise_base["impacto_vermelho"],
     }
-
-    prompt = (
+    return (
         "Você é um analista quantitativo de futebol ao vivo especialista em mercado de Late Goals (+0.5 gols limite). "
-        "Analise os dados reais abaixo e responda em português do Brasil de forma objetiva (máximo 6 linhas): "
+        "Analise os dados reais abaixo e responda em português do Brasil de forma objetiva (máximo 6 linhas, sem emojis): "
         "1) Ainda vale entrar agora ou é armadilha? "
         "2) Qual o impacto real do placar, da pressão recente e de eventual cartão vermelho (quem foi expulso)? "
         "3) Qual odd mínima ou condição de campo você exigiria antes de entrar?\n\n"
         f"DADOS JSON:\n{json.dumps(contexto, ensure_ascii=False)}"
     )
+
+
+def _chamar_groq_analise(partida: Dict[str, Any], analise_base: Dict[str, Any]) -> Optional[str]:
+    """
+    Se GROQ_API_KEY estiver configurada (no ambiente ou no arquivo .env),
+    gera análise tática ultrarrápida via Groq API (plano gratuito).
+    """
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    modelo = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    prompt = _montar_prompt_ia(partida, analise_base)
+
+    try:
+        resp = cffi_requests.post(
+            url,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": modelo,
+                "temperature": 0.2,
+                "max_tokens": 320,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "Você é um especialista objetivo em análise quantitativa de futebol ao vivo (Late Goals). Nunca invente dados que não estejam no JSON.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+            },
+            timeout=12,
+        )
+        if resp.status_code == 200:
+            body = resp.json()
+            choices = body.get("choices") or []
+            if choices:
+                texto = str(((choices[0].get("message") or {}).get("content")) or "").strip()
+                if texto:
+                    return texto
+        else:
+            logger.warning("Groq API retornou HTTP %s: %s", resp.status_code, resp.text[:200])
+    except Exception as exc:
+        logger.warning("Falha ao consultar Groq API: %s", exc)
+    return None
+
+
+def _chamar_gemini_analise(partida: Dict[str, Any], analise_base: Dict[str, Any]) -> Optional[str]:
+    """Fallback opcional: se GEMINI_API_KEY estiver configurada, consulta o Google Gemini."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    modelo = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}"
+    prompt = _montar_prompt_ia(partida, analise_base)
 
     try:
         resp = cffi_requests.post(
@@ -328,11 +405,16 @@ def _analisar_partida_sincrona(event_id: int) -> Dict[str, Any]:
         score=score,
     )
 
-    texto_ia = _chamar_gemini_analise(partida, momentum)
     parecer = dict(momentum["parecer_tatico"])
-    if texto_ia:
-        parecer["origem"] = "gemini_ia"
-        parecer["texto_ia"] = texto_ia
+    texto_groq = _chamar_groq_analise(partida, momentum)
+    if texto_groq:
+        parecer["origem"] = "groq_ia"
+        parecer["texto_ia"] = texto_groq
+    else:
+        texto_gemini = _chamar_gemini_analise(partida, momentum)
+        if texto_gemini:
+            parecer["origem"] = "gemini_ia"
+            parecer["texto_ia"] = texto_gemini
 
     return {
         "event_id": event_id,

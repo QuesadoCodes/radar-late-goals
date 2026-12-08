@@ -1366,7 +1366,12 @@
     function renderAnalysisMarkup(res) {
       const p = res.parecer || {};
       const nivel = escapeHtml(p.nivel || "amarelo");
-      const origemLabel = p.origem === "gemini_ia" ? "Gemini IA + Tempo Real" : "Analisador Tático Ao Vivo";
+      const origemLabel =
+        p.origem === "groq_ia"
+          ? "Groq IA + Tempo Real"
+          : p.origem === "gemini_ia"
+            ? "Gemini IA + Tempo Real"
+            : "Analisador Tático Ao Vivo";
       const favorHtml = (p.pontos_a_favor || []).length
         ? p.pontos_a_favor.map((x) => `<li>+ ${escapeHtml(x)}</li>`).join("")
         : `<li>Nenhum sinal forte adicional no momento.</li>`;
