@@ -7,5 +7,7 @@ env/
 .env
 .env.*
 *.log
+apostas_historico.json
+apostas_historico.tmp
 .DS_Store
 Thumbs.db

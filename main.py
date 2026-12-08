@@ -19,11 +19,12 @@ from typing import Any, Dict, List, Optional
 
 import uvicorn
 from curl_cffi import requests as cffi_requests
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from coletor_live import ColetorSofascore
+from gestor_apostas import GestorApostas
 from motor_padroes import (
     _calcular_precificacao,
     _calcular_score,
@@ -82,6 +83,7 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 coletor = ColetorSofascore(max_workers=8)
+gestor_apostas = GestorApostas(BASE_DIR / "apostas_historico.json")
 _scan_lock = threading.Lock()
 _snapshots_lock = threading.Lock()
 
@@ -454,8 +456,10 @@ async def get_radares(
         if ids:
             acompanhados = await asyncio.to_thread(_atualizar_watchlist_sincrona, ids)
 
+    apostados_ids = gestor_apostas.event_ids_apostados_hoje()
+
     if not cenario or cenario == "todos":
-        return JSONResponse(content={**dados, "acompanhados": acompanhados})
+        return JSONResponse(content={**dados, "acompanhados": acompanhados, "apostados_ids": apostados_ids})
 
     r60 = [j for j in dados["radar_60"] if j["cenario"]["filtro"] == cenario]
     r70 = [j for j in dados["radar_70"] if j["cenario"]["filtro"] == cenario]
@@ -464,6 +468,7 @@ async def get_radares(
         "radar_60": r60,
         "radar_70": r70,
         "acompanhados": acompanhados,
+        "apostados_ids": apostados_ids,
         "contadores": {
             **dados["contadores"],
             "radar_60": len(r60),
@@ -472,6 +477,94 @@ async def get_radares(
         },
     }
     return JSONResponse(content=filtrado)
+
+
+def _liquidar_pendentes_sincrono() -> Dict[str, Any]:
+    """Consulta no Sofascore as apostas pendentes e liquida GREEN (saiu gol) ou RED (encerrou sem gol)."""
+    pendentes = gestor_apostas.listar_pendentes_com_event_id()
+    atualizadas: List[Dict[str, Any]] = []
+
+    for ap in pendentes:
+        eid = int(ap["event_id"])
+        data = coletor._get_json(f"/event/{eid}")
+        if not data or not isinstance(data.get("event"), dict):
+            continue
+        ev = data["event"]
+        status_type = str((ev.get("status") or {}).get("type") or "").lower()
+        h_g = int((ev.get("homeScore") or {}).get("current") or 0)
+        a_g = int((ev.get("awayScore") or {}).get("current") or 0)
+        total_atual = h_g + a_g
+        placar_atual = f"{h_g}-{a_g}"
+        gols_entrada = int(ap.get("total_gols_entrada") or 0)
+
+        novo_status = None
+        if total_atual > gols_entrada:
+            novo_status = "green"
+        elif status_type == "finished" and total_atual <= gols_entrada:
+            novo_status = "red"
+        elif status_type in ("canceled", "postponed", "abandoned"):
+            novo_status = "void"
+
+        if novo_status:
+            upd = gestor_apostas.atualizar_aposta(
+                ap["id"],
+                {"status": novo_status, "placar_final": placar_atual},
+            )
+            if upd:
+                atualizadas.append(upd)
+
+    return {
+        "conferidas": len(pendentes),
+        "liquidadas": len(atualizadas),
+        "detalhes": atualizadas,
+    }
+
+
+@app.get("/api/apostas")
+async def get_apostas(
+    periodo: str = Query(default="tudo", description="hoje, 7d, 30d, mes, tudo, custom"),
+    data_inicio: Optional[str] = Query(default=None, description="YYYY-MM-DD"),
+    data_fim: Optional[str] = Query(default=None, description="YYYY-MM-DD"),
+    status: Optional[str] = Query(default="todos", description="todos, pendente, green, red, void"),
+) -> JSONResponse:
+    resultado = gestor_apostas.consultar_historico(
+        periodo=periodo,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        status=status,
+    )
+    return JSONResponse(content=resultado)
+
+
+@app.post("/api/apostas")
+async def post_aposta(payload: Dict[str, Any] = Body(...)) -> JSONResponse:
+    try:
+        criada = gestor_apostas.registrar_aposta(payload)
+        return JSONResponse(content=criada, status_code=201)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.patch("/api/apostas/{bet_id}")
+async def patch_aposta(bet_id: str, payload: Dict[str, Any] = Body(...)) -> JSONResponse:
+    atualizada = gestor_apostas.atualizar_aposta(bet_id, payload)
+    if atualizada is None:
+        raise HTTPException(status_code=404, detail="Aposta não encontrada.")
+    return JSONResponse(content=atualizada)
+
+
+@app.delete("/api/apostas/{bet_id}")
+async def delete_aposta(bet_id: str) -> JSONResponse:
+    ok = gestor_apostas.remover_aposta(bet_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Aposta não encontrada.")
+    return JSONResponse(content={"removida": True, "id": bet_id})
+
+
+@app.post("/api/apostas/liquidar")
+async def post_liquidar_apostas() -> JSONResponse:
+    res = await asyncio.to_thread(_liquidar_pendentes_sincrono)
+    return JSONResponse(content=res)
 
 
 @app.post("/api/analisar/{event_id}")

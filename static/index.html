@@ -1142,6 +1142,334 @@
       }
     }
 
+    /* BET HISTORY, P&L & MODAL */
+    .btn-bet {
+      background: var(--green-dim);
+      border: 1px solid var(--green);
+      color: #86efac;
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-bet:hover {
+      background: rgba(34, 197, 94, 0.24);
+      color: #ffffff;
+    }
+
+    .badge.verde {
+      background: var(--green-dim);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.5);
+    }
+
+    .history-panel {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--green);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .history-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .history-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #86efac;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .history-filters {
+      padding: 10px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .period-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pill-btn {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover {
+      color: #fff;
+      border-color: var(--border-strong);
+    }
+
+    .pill-btn.active {
+      background: var(--green-dim);
+      color: #86efac;
+      border-color: var(--green);
+    }
+
+    .custom-dates {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .custom-dates.visible {
+      display: inline-flex;
+      flex-wrap: wrap;
+    }
+
+    .date-input,
+    .status-select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-family: inherit;
+    }
+
+    .pnl-kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pnl-kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pnl-kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .pnl-kpi-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .pnl-kpi-val.pos { color: var(--green); }
+    .pnl-kpi-val.neg { color: var(--red); }
+
+    .pnl-kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .cenario-breakdown {
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      background: rgba(11, 13, 16, 0.5);
+    }
+
+    .bet-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .bet-table th,
+    .bet-table td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .bet-table th {
+      background: var(--bg);
+      color: var(--text-dim);
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .status-pill.green { background: var(--green-dim); color: #86efac; border: 1px solid var(--green); }
+    .status-pill.red { background: var(--red-dim); color: #fca5a5; border: 1px solid var(--red); }
+    .status-pill.pendente { background: var(--amber-dim); color: #fde68a; border: 1px solid var(--amber); }
+    .status-pill.void { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border-strong); }
+
+    .bet-action-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-right: 3px;
+    }
+
+    .bet-action-btn.g:hover { border-color: var(--green); color: #86efac; background: var(--green-dim); }
+    .bet-action-btn.r:hover { border-color: var(--red); color: #fca5a5; background: var(--red-dim); }
+    .bet-action-btn.v:hover { border-color: var(--amber); color: #fde68a; background: var(--amber-dim); }
+    .bet-action-btn.del:hover { border-color: var(--red); color: #fca5a5; }
+
+    /* MODAL */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 7, 10, 0.78);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--green);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-head h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .field input,
+    .field select {
+      background: var(--bg);
+      color: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 7px 9px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--green);
+    }
+
+    .modal-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    @media (max-width: 960px) {
+      .pnl-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     @media (max-width: 1180px) {
       .radars-grid {
         grid-template-columns: 1fr;
@@ -1208,6 +1536,10 @@
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
           <span id="soundBtnLabel">Alerta Sonoro: OFF</span>
+        </button>
+
+        <button id="historyJumpBtn" class="btn" type="button" onclick="document.getElementById('historyPanel').scrollIntoView({ behavior: 'smooth' })">
+          <span id="historyBtnLabel" class="num">Histórico / Lucro: R$ 0,00</span>
         </button>
 
         <button id="refreshBtn" class="btn btn-primary" type="button">
@@ -1296,6 +1628,101 @@
       </section>
     </div>
 
+    <section id="historyPanel" class="history-panel">
+      <div class="history-header">
+        <div>
+          <h2 class="history-title">Histórico de Apostas &amp; Gestão de Lucro</h2>
+          <span class="radar-subtitle">Registro persistente de entradas, greens, reds, ROI e lucro líquido por período</span>
+        </div>
+        <div class="copy-actions">
+          <button id="settleBtn" type="button" class="btn-ai" onclick="liquidarPendentesSofascore(this)">
+            Conferir Pendentes (Sofascore)
+          </button>
+          <button type="button" class="btn-bet" onclick="abrirModalManual()">
+            + Registrar Manual
+          </button>
+        </div>
+      </div>
+
+      <div class="history-filters">
+        <div class="period-pills">
+          <button type="button" class="pill-btn active" data-period="hoje" onclick="setPeriodoHistorico('hoje')">Hoje</button>
+          <button type="button" class="pill-btn" data-period="7d" onclick="setPeriodoHistorico('7d')">7 Dias</button>
+          <button type="button" class="pill-btn" data-period="30d" onclick="setPeriodoHistorico('30d')">30 Dias</button>
+          <button type="button" class="pill-btn" data-period="mes" onclick="setPeriodoHistorico('mes')">Este Mês</button>
+          <button type="button" class="pill-btn" data-period="tudo" onclick="setPeriodoHistorico('tudo')">Tudo</button>
+          <button type="button" class="pill-btn" data-period="custom" onclick="setPeriodoHistorico('custom')">Personalizado</button>
+
+          <div id="customDatesBox" class="custom-dates">
+            <input id="dateInicio" class="date-input num" type="date" onchange="carregarHistoricoApostas()" />
+            <span style="color: var(--text-dim);">até</span>
+            <input id="dateFim" class="date-input num" type="date" onchange="carregarHistoricoApostas()" />
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label for="statusHistFilter" style="font-size: 11px; color: var(--text-muted); font-weight: 600;">STATUS:</label>
+          <select id="statusHistFilter" class="status-select" onchange="carregarHistoricoApostas()">
+            <option value="todos">Todos</option>
+            <option value="pendente">Pendentes</option>
+            <option value="green">Vencedoras (Green)</option>
+            <option value="red">Perdidas (Red)</option>
+            <option value="void">Anuladas (Void)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pnl-kpis">
+        <div class="pnl-kpi">
+          <span class="pnl-kpi-label">Lucro Líquido</span>
+          <span id="kpiLucroBrl" class="pnl-kpi-val num">R$ 0,00</span>
+          <span id="kpiLucroU" class="pnl-kpi-sub num">0.00u</span>
+        </div>
+        <div class="pnl-kpi">
+          <span class="pnl-kpi-label">ROI do Período</span>
+          <span id="kpiRoi" class="pnl-kpi-val num">0.0%</span>
+          <span class="pnl-kpi-sub">Sobre apostas resolvidas</span>
+        </div>
+        <div class="pnl-kpi">
+          <span class="pnl-kpi-label">Acerto (G / R)</span>
+          <span id="kpiWinrate" class="pnl-kpi-val num">0.0%</span>
+          <span id="kpiCounts" class="pnl-kpi-sub num">0G · 0R · 0 Pend.</span>
+        </div>
+        <div class="pnl-kpi">
+          <span class="pnl-kpi-label">Total Apostado</span>
+          <span id="kpiInvestido" class="pnl-kpi-val num">R$ 0,00</span>
+          <span id="kpiTotalBets" class="pnl-kpi-sub num">0 entradas</span>
+        </div>
+        <div class="pnl-kpi">
+          <span class="pnl-kpi-label">Odd Média</span>
+          <span id="kpiOddMedia" class="pnl-kpi-val num">0.00</span>
+          <span id="kpiPeriodoLabel" class="pnl-kpi-sub">Período: Hoje</span>
+        </div>
+      </div>
+
+      <div id="cenarioBreakdown" class="cenario-breakdown" style="display: none;"></div>
+
+      <div style="overflow-x: auto;">
+        <table class="bet-table">
+          <thead>
+            <tr>
+              <th>Data/Hora</th>
+              <th>Partida / Mercado</th>
+              <th>Casa</th>
+              <th>Odd</th>
+              <th>Stake</th>
+              <th>Status</th>
+              <th>Lucro / Prejuízo</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="betsTableBody">
+            <tr><td colspan="8" style="color: var(--text-muted); text-align: center; padding: 20px;">Nenhuma aposta registrada neste período.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <details class="obs-section">
       <summary>
         <span>Partidas monitoradas na janela 53'–80' fora dos critérios mínimos (auditoria em tempo real)</span>
@@ -1321,6 +1748,64 @@
     </details>
   </main>
 
+  <div id="betModal" class="modal-overlay" onclick="if (event.target === this) fecharModalAposta()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="betModalTitle">Registrar Aposta</h3>
+        <button type="button" class="btn-copy" onclick="fecharModalAposta()">Fechar</button>
+      </div>
+      <div id="betModalSub" style="font-size: 12px; color: var(--text-muted);"></div>
+
+      <div class="modal-grid">
+        <div class="field full" id="manualMatchRow" style="display: none;">
+          <label for="modalJogoInput">Confronto (Mandante x Visitante)</label>
+          <input id="modalJogoInput" type="text" placeholder="Ex: Flamengo vs Palmeiras" />
+        </div>
+        <div class="field full" id="manualMarketRow" style="display: none;">
+          <label for="modalMercadoInput">Mercado</label>
+          <input id="modalMercadoInput" type="text" value="Mais de 0.5 Gols (Over Limite)" />
+        </div>
+        <div class="field">
+          <label for="modalOddInput">Odd Apostada</label>
+          <input id="modalOddInput" class="num" type="number" step="0.01" min="1.01" oninput="atualizarPreviewModal()" />
+        </div>
+        <div class="field">
+          <label for="modalCasaSelect">Casa</label>
+          <select id="modalCasaSelect">
+            <option value="1win">1win</option>
+            <option value="99play.xin">99play.xin</option>
+            <option value="Outra">Outra</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="modalValorInput">Valor Apostado (R$)</label>
+          <input id="modalValorInput" class="num" type="number" step="1" min="0.5" oninput="syncUnidadesFromValor()" />
+        </div>
+        <div class="field">
+          <label for="modalUnidadesInput">Unidades (u)</label>
+          <input id="modalUnidadesInput" class="num" type="number" step="0.1" min="0.05" oninput="syncValorFromUnidades()" />
+        </div>
+      </div>
+
+      <div class="modal-preview num">
+        <span>Retorno Bruto: <strong id="modalRetornoBruto" style="color: #fff;">R$ 0,00</strong></span>
+        <span>Lucro Potencial: <strong id="modalLucroPotencial" style="color: var(--green);">+R$ 0,00</strong></span>
+      </div>
+
+      <label id="modalWatchRow" style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); cursor: pointer;">
+        <input id="modalWatchCheck" type="checkbox" checked />
+        <span>Fixar também no Acompanhamento Ao Vivo (monitora gol e momentum)</span>
+      </label>
+
+      <div id="modalErrorMsg" style="display: none; color: #fca5a5; font-size: 12px;"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" onclick="fecharModalAposta()">Cancelar</button>
+        <button id="modalSaveBtn" type="button" class="btn-bet" style="padding: 8px 14px; font-size: 12px;" onclick="salvarApostaModal()">Confirmar Aposta</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const REFRESH_INTERVAL_SEC = 30;
     let countdown = REFRESH_INTERVAL_SEC;
@@ -1330,10 +1815,14 @@
     let isFirstLoad = true;
     let latestData = null;
 
-    // Preserva odds digitadas, watchlist e análises IA por event_id entre atualizações de 30s
+    // Preserva odds digitadas, watchlist, apostas e análises IA por event_id entre atualizações de 30s
     const savedBookOdds = {};
     const cachedAnalyses = {};
     let watchlistIds = new Set();
+    let apostadosHojeIds = new Set();
+    let currentHistoryPeriod = "hoje";
+    let modalContext = null;
+    const cardDataRegistry = {};
 
     try {
       const savedWatch = JSON.parse(localStorage.getItem("radar_late_goals_watchlist") || "[]");
@@ -1663,7 +2152,9 @@
       const mom = item.momentum || {};
       const momNivel = escapeHtml(mom.nivel || "amarelo");
       const isWatched = watchlistIds.has(Number(item.event_id));
+      const isApostado = apostadosHojeIds.has(Number(item.event_id));
       const cachedAi = cachedAnalyses[item.event_id];
+      cardDataRegistry[item.event_id] = item;
 
       return `
         <article class="${cardClass}">
@@ -1672,6 +2163,7 @@
               <div class="card-meta-line">
                 <span class="minute-pill num ${isR60 ? "r60" : "r70"}">${item.minuto}'</span>
                 <span class="league-name">${escapeHtml(item.liga)}</span>
+                ${isApostado ? `<span class="badge verde">APOSTADO</span>` : ""}
               </div>
               <div class="matchup-row">
                 <div class="teams-score">
@@ -1813,6 +2305,13 @@
               >
                 +0.15
               </button>
+              <button
+                type="button"
+                class="btn-bet"
+                onclick="abrirModalDoCard(${item.event_id})"
+              >
+                ${isApostado ? "Nova Entrada" : "Apostei neste jogo"}
+              </button>
             </div>
             <div id="ev-banner-${item.event_id}" class="ev-banner">
               Digite a odd atual na 1win ou 99play.xin para calcular EV e stake (1/4 Kelly).
@@ -1823,6 +2322,7 @@
     }
 
     function renderAll(data) {
+      apostadosHojeIds = new Set((data.apostados_ids || []).map((x) => Number(x)));
       const filtro = cenarioFilter.value;
       const filterFn = (j) => filtro === "todos" || j.cenario.filtro === filtro;
 
@@ -2031,6 +2531,357 @@
       }
     }
 
+    // =========================================================================
+    // REGISTRO DE APOSTAS & HISTÓRICO DE LUCRO POR PERÍODO
+    // =========================================================================
+    function abrirModalDoCard(eventId) {
+      const item = cardDataRegistry[eventId];
+      if (!item) return;
+
+      const banca = getBanca();
+      const valor1u = banca / 100.0;
+      const oddDigitada = parseFloat((savedBookOdds[eventId] || "").replace(",", "."));
+      const oddInicial = Number.isFinite(oddDigitada) && oddDigitada > 1.0 ? oddDigitada : item.precificacao.odd_recomendada;
+
+      // Calcula 1/4 Kelly sugerido se houver odd positiva, senão sugere 1.00u
+      let stakeInicial = valor1u;
+      if (Number.isFinite(oddInicial) && oddInicial > 1.0 && item.precificacao && item.precificacao.prob_real_pct) {
+        const p = item.precificacao.prob_real_pct / 100.0;
+        const b = oddInicial - 1.0;
+        const qk = Math.max(0, (((b * p) - (1.0 - p)) / b) * 0.25);
+        if (qk > 0) {
+          stakeInicial = Math.max(5, Math.round(banca * qk * 100) / 100);
+        }
+      }
+
+      modalContext = {
+        manual: false,
+        event_id: item.event_id,
+        liga: item.liga,
+        mandante: item.mandante.nome,
+        visitante: item.visitante.nome,
+        jogo: `${item.mandante.nome} vs ${item.visitante.nome}`,
+        minuto_entrada: item.minuto,
+        placar_entrada: item.placar,
+        total_gols_entrada: item.total_gols_atual,
+        mercado: item.mercado_alvo,
+        cenario: `Cenário ${item.cenario.codigo} · ${item.cenario.nome}`,
+        radar: item.radar,
+        score_entrada: item.score,
+        prob_real_entrada: item.precificacao.prob_real_pct,
+      };
+
+      document.getElementById("betModalTitle").textContent = "Registrar Aposta";
+      document.getElementById("betModalSub").textContent = `${modalContext.jogo} (${modalContext.placar_entrada} · ${modalContext.minuto_entrada}') · ${modalContext.mercado}`;
+      document.getElementById("manualMatchRow").style.display = "none";
+      document.getElementById("manualMarketRow").style.display = "none";
+      document.getElementById("modalWatchRow").style.display = "flex";
+      document.getElementById("modalOddInput").value = Number(oddInicial).toFixed(2);
+      document.getElementById("modalValorInput").value = Number(stakeInicial).toFixed(2);
+      document.getElementById("modalUnidadesInput").value = (stakeInicial / valor1u).toFixed(2);
+      document.getElementById("modalErrorMsg").style.display = "none";
+      atualizarPreviewModal();
+      document.getElementById("betModal").classList.add("open");
+    }
+
+    function abrirModalManual() {
+      const banca = getBanca();
+      const valor1u = banca / 100.0;
+      modalContext = { manual: true };
+      document.getElementById("betModalTitle").textContent = "Registrar Aposta Manual";
+      document.getElementById("betModalSub").textContent = "Lance qualquer entrada feita na 1win ou 99play.xin para manter seu controle de lucro.";
+      document.getElementById("manualMatchRow").style.display = "flex";
+      document.getElementById("manualMarketRow").style.display = "flex";
+      document.getElementById("modalWatchRow").style.display = "none";
+      document.getElementById("modalJogoInput").value = "";
+      document.getElementById("modalMercadoInput").value = "Mais de 0.5 Gols (Over Limite)";
+      document.getElementById("modalOddInput").value = "1.65";
+      document.getElementById("modalValorInput").value = valor1u.toFixed(2);
+      document.getElementById("modalUnidadesInput").value = "1.00";
+      document.getElementById("modalErrorMsg").style.display = "none";
+      atualizarPreviewModal();
+      document.getElementById("betModal").classList.add("open");
+    }
+
+    function fecharModalAposta() {
+      document.getElementById("betModal").classList.remove("open");
+    }
+
+    function syncUnidadesFromValor() {
+      const valor = parseFloat(document.getElementById("modalValorInput").value);
+      const valor1u = getBanca() / 100.0;
+      if (Number.isFinite(valor) && valor > 0 && valor1u > 0) {
+        document.getElementById("modalUnidadesInput").value = (valor / valor1u).toFixed(2);
+      }
+      atualizarPreviewModal();
+    }
+
+    function syncValorFromUnidades() {
+      const u = parseFloat(document.getElementById("modalUnidadesInput").value);
+      const valor1u = getBanca() / 100.0;
+      if (Number.isFinite(u) && u > 0 && valor1u > 0) {
+        document.getElementById("modalValorInput").value = (u * valor1u).toFixed(2);
+      }
+      atualizarPreviewModal();
+    }
+
+    function atualizarPreviewModal() {
+      const odd = parseFloat(document.getElementById("modalOddInput").value) || 0;
+      const val = parseFloat(document.getElementById("modalValorInput").value) || 0;
+      const retorno = odd > 1 && val > 0 ? val * odd : 0;
+      const lucro = odd > 1 && val > 0 ? val * (odd - 1) : 0;
+      document.getElementById("modalRetornoBruto").textContent = formatBRL(retorno);
+      document.getElementById("modalLucroPotencial").textContent = `+${formatBRL(lucro)}`;
+    }
+
+    async function salvarApostaModal() {
+      const errEl = document.getElementById("modalErrorMsg");
+      const saveBtn = document.getElementById("modalSaveBtn");
+      errEl.style.display = "none";
+
+      const odd = parseFloat(document.getElementById("modalOddInput").value);
+      const valor = parseFloat(document.getElementById("modalValorInput").value);
+      const unidades = parseFloat(document.getElementById("modalUnidadesInput").value);
+      const casa = document.getElementById("modalCasaSelect").value;
+
+      if (!Number.isFinite(odd) || odd <= 1.0) {
+        errEl.textContent = "Informe uma odd válida maior que 1.00.";
+        errEl.style.display = "block";
+        return;
+      }
+      if ((!Number.isFinite(valor) || valor <= 0) && (!Number.isFinite(unidades) || unidades <= 0)) {
+        errEl.textContent = "Informe o valor (R$) ou a quantidade de unidades.";
+        errEl.style.display = "block";
+        return;
+      }
+
+      let payload;
+      if (modalContext && !modalContext.manual) {
+        payload = {
+          ...modalContext,
+          casa,
+          odd,
+          valor_apostado: valor,
+          unidades,
+          banca_referencia: getBanca(),
+        };
+      } else {
+        const jogoTxt = (document.getElementById("modalJogoInput").value || "").trim();
+        if (!jogoTxt) {
+          errEl.textContent = "Informe o nome do confronto.";
+          errEl.style.display = "block";
+          return;
+        }
+        payload = {
+          jogo: jogoTxt,
+          mercado: (document.getElementById("modalMercadoInput").value || "Over Limite").trim(),
+          cenario: "Registro Manual",
+          casa,
+          odd,
+          valor_apostado: valor,
+          unidades,
+          banca_referencia: getBanca(),
+        };
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Salvando...";
+      try {
+        const resp = await fetch("/api/apostas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok) {
+          const e = await resp.json().catch(() => ({}));
+          throw new Error(e.detail || `HTTP ${resp.status}`);
+        }
+
+        if (modalContext && !modalContext.manual && modalContext.event_id) {
+          apostadosHojeIds.add(Number(modalContext.event_id));
+          if (document.getElementById("modalWatchCheck").checked) {
+            watchlistIds.add(Number(modalContext.event_id));
+            persistWatchlist();
+          }
+        }
+
+        fecharModalAposta();
+        await carregarHistoricoApostas();
+        fetchRadares(false);
+      } catch (err) {
+        errEl.textContent = `Erro ao salvar: ${err.message}`;
+        errEl.style.display = "block";
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Confirmar Aposta";
+      }
+    }
+
+    function setPeriodoHistorico(periodo) {
+      currentHistoryPeriod = periodo;
+      document.querySelectorAll(".pill-btn[data-period]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-period") === periodo);
+      });
+      document.getElementById("customDatesBox").classList.toggle("visible", periodo === "custom");
+      carregarHistoricoApostas();
+    }
+
+    async function carregarHistoricoApostas() {
+      const status = document.getElementById("statusHistFilter").value || "todos";
+      const params = new URLSearchParams({ periodo: currentHistoryPeriod, status });
+      if (currentHistoryPeriod === "custom") {
+        const d1 = document.getElementById("dateInicio").value;
+        const d2 = document.getElementById("dateFim").value;
+        if (d1) params.set("data_inicio", d1);
+        if (d2) params.set("data_fim", d2);
+      }
+
+      try {
+        const resp = await fetch(`/api/apostas?${params.toString()}`, { cache: "no-store" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        renderHistoricoApostas(data);
+      } catch (_) {}
+    }
+
+    function renderHistoricoApostas(data) {
+      const r = data.resumo || {};
+      const lucroBrl = Number(r.lucro_liquido || 0);
+      const lucroU = Number(r.lucro_unidades || 0);
+      const roi = Number(r.roi_pct || 0);
+
+      const lucroEl = document.getElementById("kpiLucroBrl");
+      lucroEl.textContent = `${lucroBrl >= 0 ? "+" : "-"}${formatBRL(Math.abs(lucroBrl))}`;
+      lucroEl.className = `pnl-kpi-val num ${lucroBrl > 0 ? "pos" : lucroBrl < 0 ? "neg" : ""}`;
+
+      document.getElementById("kpiLucroU").textContent = `${lucroU >= 0 ? "+" : ""}${lucroU.toFixed(2)}u`;
+
+      const roiEl = document.getElementById("kpiRoi");
+      roiEl.textContent = `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`;
+      roiEl.className = `pnl-kpi-val num ${roi > 0 ? "pos" : roi < 0 ? "neg" : ""}`;
+
+      document.getElementById("kpiWinrate").textContent = `${Number(r.taxa_acerto_pct || 0).toFixed(1)}%`;
+      document.getElementById("kpiCounts").textContent = `${r.greens || 0}G · ${r.reds || 0}R · ${r.pendentes || 0} Pend.`;
+      document.getElementById("kpiInvestido").textContent = formatBRL(Number(r.total_apostado || 0));
+      document.getElementById("kpiTotalBets").textContent = `${r.total_apostas || 0} entradas`;
+      document.getElementById("kpiOddMedia").textContent = Number(r.odd_media || 0).toFixed(2);
+
+      const periodLabels = { hoje: "Hoje", "7d": "Últimos 7 dias", "30d": "Últimos 30 dias", mes: "Este mês", tudo: "Todo o histórico", custom: "Personalizado" };
+      document.getElementById("kpiPeriodoLabel").textContent = `Período: ${periodLabels[data.periodo] || data.periodo}`;
+
+      const jumpLabel = document.getElementById("historyBtnLabel");
+      if (jumpLabel) {
+        jumpLabel.textContent = `Lucro (${periodLabels[data.periodo] || data.periodo}): ${lucroBrl >= 0 ? "+" : "-"}${formatBRL(Math.abs(lucroBrl))}`;
+        jumpLabel.style.color = lucroBrl > 0 ? "#86efac" : lucroBrl < 0 ? "#fca5a5" : "";
+      }
+
+      // Quebra por cenário
+      const breakdownEl = document.getElementById("cenarioBreakdown");
+      const porCen = r.por_cenario || {};
+      const entries = Object.entries(porCen);
+      if (entries.length > 0) {
+        breakdownEl.style.display = "flex";
+        breakdownEl.innerHTML = entries
+          .map(([nome, info]) => {
+            const cor = info.lucro_brl >= 0 ? "#86efac" : "#fca5a5";
+            const sinal = info.lucro_brl >= 0 ? "+" : "-";
+            return `<span class="badge neutro num">${escapeHtml(nome)}: ${info.greens}G/${info.reds}R · <strong style="color:${cor}">${sinal}${formatBRL(Math.abs(info.lucro_brl))} (${info.lucro_u >= 0 ? "+" : ""}${info.lucro_u.toFixed(2)}u)</strong></span>`;
+          })
+          .join("");
+      } else {
+        breakdownEl.style.display = "none";
+      }
+
+      const tbody = document.getElementById("betsTableBody");
+      const apostas = data.apostas || [];
+      if (apostas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color: var(--text-muted); text-align: center; padding: 20px;">Nenhuma aposta registrada neste período.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = apostas
+        .map((a) => {
+          const lp = Number(a.lucro_prejuizo || 0);
+          const lu = Number(a.lucro_unidades || 0);
+          const lpCor = a.status === "green" ? "#86efac" : a.status === "red" ? "#fca5a5" : "var(--text-muted)";
+          const lpTxt = a.status === "pendente"
+            ? "Aguardando"
+            : a.status === "void"
+              ? "Devolvida (0,00)"
+              : `${lp >= 0 ? "+" : "-"}${formatBRL(Math.abs(lp))} (${lu >= 0 ? "+" : ""}${lu.toFixed(2)}u)`;
+          const placarInfo = a.placar_final
+            ? `${escapeHtml(a.placar_entrada)} -> ${escapeHtml(a.placar_final)}`
+            : `${escapeHtml(a.placar_entrada || "-")} (${a.minuto_entrada || 0}')`;
+
+          return `
+            <tr>
+              <td class="num" style="white-space: nowrap; color: var(--text-muted);">${escapeHtml(a.data_br || "")} ${escapeHtml(a.hora_br || "")}</td>
+              <td>
+                <div style="font-weight: 700; color: #fff;">${escapeHtml(a.jogo)}</div>
+                <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(a.mercado)} · ${placarInfo}${a.cenario ? " · " + escapeHtml(a.cenario) : ""}</div>
+              </td>
+              <td><span class="badge neutro">${escapeHtml(a.casa || "-")}</span></td>
+              <td class="num" style="font-weight: 700; color: #fff;">${Number(a.odd).toFixed(2)}</td>
+              <td class="num">${formatBRL(Number(a.valor_apostado))} <span style="color: var(--text-dim);">(${Number(a.unidades).toFixed(2)}u)</span></td>
+              <td><span class="status-pill ${escapeHtml(a.status)}">${escapeHtml(a.status)}</span></td>
+              <td class="num" style="font-weight: 700; color: ${lpCor}; white-space: nowrap;">${lpTxt}</td>
+              <td style="white-space: nowrap;">
+                <button type="button" class="bet-action-btn g" onclick="atualizarStatusAposta('${a.id}', 'green')">Green</button>
+                <button type="button" class="bet-action-btn r" onclick="atualizarStatusAposta('${a.id}', 'red')">Red</button>
+                <button type="button" class="bet-action-btn v" onclick="atualizarStatusAposta('${a.id}', 'void')">Void</button>
+                <button type="button" class="bet-action-btn del" onclick="excluirAposta('${a.id}')">Excluir</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    async function atualizarStatusAposta(betId, novoStatus) {
+      try {
+        const resp = await fetch(`/api/apostas/${betId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: novoStatus }),
+        });
+        if (resp.ok) {
+          carregarHistoricoApostas();
+        }
+      } catch (_) {}
+    }
+
+    async function excluirAposta(betId) {
+      try {
+        const resp = await fetch(`/api/apostas/${betId}`, { method: "DELETE" });
+        if (resp.ok) {
+          carregarHistoricoApostas();
+          fetchRadares(false);
+        }
+      } catch (_) {}
+    }
+
+    async function liquidarPendentesSofascore(btnEl) {
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "Conferindo...";
+      }
+      try {
+        const resp = await fetch("/api/apostas/liquidar", { method: "POST" });
+        if (resp.ok) {
+          const res = await resp.json();
+          await carregarHistoricoApostas();
+          if (res.liquidadas > 0) {
+            playBeep(true);
+          }
+        }
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = "Conferir Pendentes (Sofascore)";
+        }
+      }
+    }
+
     // Restaura banca salva
     try {
       const savedBanca = localStorage.getItem("radar_late_goals_banca");
@@ -2039,6 +2890,7 @@
       }
     } catch (_) {}
     updateUnitDisplay();
+    carregarHistoricoApostas();
 
     // Auto-refresh a cada 30 segundos
     setInterval(() => {
