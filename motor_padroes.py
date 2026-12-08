@@ -55,10 +55,13 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
         gols_fav = home_g if fav_lado == "home" else away_g
         gols_adv = away_g if fav_lado == "home" else home_g
         sot_fav = sot_h if fav_lado == "home" else sot_a
+        bc_fav = stats["big_chances"]["home"] if fav_lado == "home" else stats["big_chances"]["away"]
+        sib_fav = stats["shots_inside_box"]["home"] if fav_lado == "home" else stats["shots_inside_box"]["away"]
         pct_2t_fav = pct_2t_h if fav_lado == "home" else pct_2t_a
+        pressao_a_ok = (sot_fav >= 2) or (bc_fav >= 1 and sib_fav >= 2)
 
         if gols_fav < gols_adv:
-            if sot_fav >= 2 and (pct_2t_comb >= 80.0 or pct_2t_fav >= 80.0):
+            if pressao_a_ok and (pct_2t_comb >= 75.0 or pct_2t_fav >= 75.0):
                 is_super = fav_odd <= 1.45
                 return (
                     {
@@ -69,6 +72,8 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
                         "cor_tema": "amarelo",
                         "lado_chave": fav_lado,
                         "sot_chave": sot_fav,
+                        "bc_chave": bc_fav,
+                        "sib_chave": sib_fav,
                         "is_superfavorito": is_super,
                         "deficit_gols": deficit_gols,
                         "media_combinada": media_comb,
@@ -78,7 +83,7 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
                 )
             else:
                 motivos_rejeicao.append(
-                    f"Cenário A incompleto (Chutes no alvo 2ºT fav={sot_fav}, %Gol 2ºT comb={pct_2t_comb}%)"
+                    f"Cenário A incompleto (Chutes no alvo 2ºT fav={sot_fav}, G.Chances={bc_fav}, %Gol 2ºT comb={pct_2t_comb}%)"
                 )
 
     # ------------------------------------------------------------------
@@ -130,10 +135,33 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
                 )
 
     # ------------------------------------------------------------------
-    # CENÁRIO C — Jogo Parelho com Pressão Intensa ou Over Reprimido
+    # CENÁRIO C — Jogo Aberto, Empatado, Zebra Atacando ou Over Reprimido
+    # (Independe de existir favorito ou superfavorito)
     # ------------------------------------------------------------------
+    sib_total = stats["shots_inside_box"]["total"]
+    total_shots_2t = stats.get("total_shots", {}).get("total", 0)
+    diferenca_gols = abs(home_g - away_g)
     placar_travado = total_gols <= 1  # 0-0, 1-0 ou 0-1
-    pressao_intensa = (sot_total >= 4) or (bc_total >= 2)
+
+    # Detecta se a zebra (time com odd > 2.20 ou lado não-favorito) está pressionando no 2ºT
+    zebra_atacando = False
+    zebra_lado: Optional[str] = None
+    if fav_lado in ("home", "away"):
+        z_lado = "away" if fav_lado == "home" else "home"
+        sot_z = sot_a if z_lado == "away" else sot_h
+        bc_z = stats["big_chances"]["away"] if z_lado == "away" else stats["big_chances"]["home"]
+        sib_z = stats["shots_inside_box"]["away"] if z_lado == "away" else stats["shots_inside_box"]["home"]
+        if sot_z >= 2 or (bc_z >= 1 and sib_z >= 2):
+            zebra_atacando = True
+            zebra_lado = z_lado
+
+    pressao_over_reprimido = (sot_total >= 3) or (bc_total >= 2) or (bc_total >= 1 and sib_total >= 4)
+    pressao_jogo_aberto = (
+        (sot_total >= 3)
+        or (bc_total >= 1 and (sot_total >= 2 or sib_total >= 4))
+        or (sib_total >= 6 and total_shots_2t >= 7)
+        or zebra_atacando
+    )
 
     len5_h = len(hist_h.get("ultimos_5_placares") or [])
     len5_a = len(hist_a.get("ultimos_5_placares") or [])
@@ -141,22 +169,58 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
     travados_5 = int(hist_h.get("ultimos_5_travados") or 0) + int(hist_a.get("ultimos_5_travados") or 0)
     prop_travados_5 = (travados_5 / total_5) if total_5 > 0 else 0.0
 
-    if placar_travado and media_comb >= 2.8 and deficit_gols >= 2.0 and pressao_intensa and pct_2t_comb >= 80.0:
-        if prop_travados_5 > 0.50:
+    # C1: Over Reprimido (placar 0-0 / 1-0 / 0-1 com déficit relevante e pressão)
+    eh_over_reprimido = (
+        placar_travado
+        and media_comb >= 2.6
+        and deficit_gols >= 1.6
+        and pressao_over_reprimido
+        and pct_2t_comb >= 75.0
+    )
+
+    # C2: Jogo Aberto / Empatado / Zebra Atacando (qualquer odd, placar competitivo)
+    placar_competitivo = (diferenca_gols <= 1) or (diferenca_gols == 2 and (sot_total >= 4 or bc_total >= 2))
+    eh_jogo_aberto = (
+        placar_competitivo
+        and pressao_jogo_aberto
+        and pct_2t_comb >= 70.0
+        and media_comb >= 2.2
+    )
+
+    if eh_over_reprimido or eh_jogo_aberto:
+        # Rejeita partidas com histórico excessivamente travado (>50% em 0-0/1-0) quando o placar ainda está baixo
+        if total_gols <= 1 and prop_travados_5 > 0.50:
             motivos_rejeicao.append(
                 f"Rejeitado Cenário C: {int(round(prop_travados_5 * 100))}% dos últimos 5 placares foram 0-0/1-0 (>50%)."
             )
             return None, motivos_rejeicao
 
-        rotulo_c = "Jogo Parelho · Over Reprimido" if classif == "parelho" else "Over Reprimido · Pressão Intensa"
+        if eh_over_reprimido and not zebra_atacando:
+            rotulo_c = "Jogo Parelho · Over Reprimido" if classif == "parelho" else "Over Reprimido · Pressão Intensa"
+            badge_c = "OVER REPRIMIDO"
+            subtipo_c = "over_reprimido"
+        elif zebra_atacando:
+            rotulo_c = "Zebra Atacando · Jogo Aberto"
+            badge_c = "ZEBRA ATACANDO"
+            subtipo_c = "zebra_atacando"
+        elif home_g == away_g:
+            rotulo_c = "Jogo Aberto · Empate Movimentado"
+            badge_c = "EMPATE ABERTO"
+            subtipo_c = "empate_aberto"
+        else:
+            rotulo_c = "Jogo Aberto · Pressão Intensa 2ºT"
+            badge_c = "JOGO ABERTO"
+            subtipo_c = "jogo_aberto"
+
         return (
             {
                 "codigo": "C",
                 "filtro": "pressao_over_reprimido",
                 "nome": rotulo_c,
-                "badge": "OVER REPRIMIDO",
+                "badge": badge_c,
+                "subtipo_c": subtipo_c,
                 "cor_tema": "ciano",
-                "lado_chave": None,
+                "lado_chave": zebra_lado,
                 "sot_chave": sot_total,
                 "is_superfavorito": False,
                 "deficit_gols": deficit_gols,
@@ -207,10 +271,18 @@ def _calcular_score(partida: Dict[str, Any], cenario: Dict[str, Any]) -> Tuple[i
         if fav_odd <= 1.30:
             pts_cenario += 2
     else:  # C
-        pts_cenario = 24
-        if deficit >= 2.5:
+        subtipo_c = cenario.get("subtipo_c") or "over_reprimido"
+        if subtipo_c == "over_reprimido":
+            pts_cenario = 24
+        elif subtipo_c in ("zebra_atacando", "empate_aberto"):
+            pts_cenario = 24
+        else:
+            pts_cenario = 22
+        if deficit >= 2.0:
             pts_cenario += 4
-        if sot_total >= 5 or bc_total >= 3:
+        elif deficit >= 1.0:
+            pts_cenario += 2
+        if sot_total >= 4 or bc_total >= 2:
             pts_cenario += 2
     pts_cenario = int(_clamp(pts_cenario, 0, 30))
 
@@ -375,10 +447,29 @@ def _gerar_diagnostico(partida: Dict[str, Any], cenario: Dict[str, Any]) -> List
             partes_pressao.append(f"{bc_total} grande(s) chance(s)")
         if sib_total > 0:
             partes_pressao.append(f"{sib_total} finalizações na área")
-        motivos.append(
-            f"Over reprimido com pressão intensa: placar travado em {placar} aos {minuto}', mas o 2º tempo já soma "
-            f"{', '.join(partes_pressao)}."
-        )
+        subtipo_c = cenario.get("subtipo_c") or "over_reprimido"
+        if subtipo_c == "zebra_atacando":
+            z_lado = cenario.get("lado_chave")
+            z_nome = home_nome if z_lado == "home" else away_nome
+            motivos.append(
+                f"Zebra atacando em jogo aberto: {z_nome} pressiona com perigo aos {minuto}' ({placar}), "
+                f"e o 2º tempo já soma {', '.join(partes_pressao)}."
+            )
+        elif subtipo_c == "empate_aberto":
+            motivos.append(
+                f"Empate aberto com ritmo ofensivo: placar em {placar} aos {minuto}' com ambos buscando o gol "
+                f"({', '.join(partes_pressao)} no 2º tempo)."
+            )
+        elif subtipo_c == "jogo_aberto":
+            motivos.append(
+                f"Jogo aberto com pressão intensa no 2ºT: placar em {placar} aos {minuto}' e "
+                f"{', '.join(partes_pressao)}."
+            )
+        else:
+            motivos.append(
+                f"Over reprimido com pressão intensa: placar travado em {placar} aos {minuto}', mas o 2º tempo já soma "
+                f"{', '.join(partes_pressao)}."
+            )
 
     # Bullet 2: Déficit de gols em relação à média histórica
     deficit = float(cenario["deficit_gols"])
@@ -472,7 +563,8 @@ def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
     elif 68 <= minuto <= 78:
         sib_total = stats["shots_inside_box"]["total"]
         pressao_rigida_70 = (sot_total >= 3) or (bc_total >= 1 and (sot_total >= 2 or sib_total >= 3))
-        deficit_claro_70 = deficit >= 1.0
+        jogo_aberto_70 = (cenario["codigo"] == "C" and cenario.get("subtipo_c") in ("empate_aberto", "zebra_atacando", "jogo_aberto") and (sot_total >= 4 or bc_total >= 2))
+        deficit_claro_70 = (deficit >= 1.0) or jogo_aberto_70
         if score >= 75 and pressao_rigida_70 and deficit_claro_70:
             radar_destino = "radar_70"
         else:
