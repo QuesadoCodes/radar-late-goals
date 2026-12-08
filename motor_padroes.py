@@ -235,12 +235,153 @@ def _identificar_cenario(partida: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
     return None, motivos_rejeicao
 
 
-def _calcular_score(partida: Dict[str, Any], cenario: Dict[str, Any]) -> Tuple[int, Dict[str, int]]:
-    """Calcula pontuação de 0 a 100 detalhada por pilar + bônus de cartão vermelho (+20)."""
+def _avaliar_impacto_vermelho(
+    partida: Dict[str, Any],
+    cenario: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Classifica o impacto tático real de cartões vermelhos na partida:
+    - 'favoravel' (+20 pts): adversário do favorito expulso, 10x10, ou time com 11 criando pressão real.
+    - 'neutro' (+8 pts): expulsão sem pressão comprovada ainda, mas sem perfil claro de trava.
+    - 'armadilha' (-8 pts): favorito/mandante mais forte expulso em 0-0 (ou retranca sem grandes chances do time com 11).
+    """
+    vermelhos = partida["cartoes_vermelhos"]
+    total = int(vermelhos.get("total") or 0)
+    if total <= 0:
+        return {
+            "tem_vermelho": False,
+            "classificacao": "nenhum",
+            "pontos_score": 0,
+            "ajuste_prob": 0.0,
+            "badge": None,
+            "resumo": "",
+            "minutos_desde_expulsao": None,
+        }
+
+    home_nome = partida["mandante"]["nome"]
+    away_nome = partida["visitante"]["nome"]
+    minuto = int(partida["minuto"])
+    total_gols = int(partida["total_gols_atual"])
+    odds = partida["odds_pre"]
     stats = partida["estatisticas_2t"]
     hist_h = partida["historico"]["home"]
     hist_a = partida["historico"]["away"]
-    vermelhos = partida["cartoes_vermelhos"]
+
+    eventos = vermelhos.get("eventos") or []
+    primeiro = eventos[0] if eventos else {"lado": "home", "minuto": None}
+    min_exp = primeiro.get("minuto")
+    mins_desde = max(0, minuto - int(min_exp)) if isinstance(min_exp, (int, float)) else None
+
+    # Expulsão dos dois lados (10x10) abre muito espaço
+    if vermelhos.get("home", 0) >= 1 and vermelhos.get("away", 0) >= 1:
+        return {
+            "tem_vermelho": True,
+            "classificacao": "favoravel",
+            "pontos_score": 16,
+            "ajuste_prob": 4.5,
+            "badge": {"texto": "10x10 · ESPAÇO ABERTO (+16)", "tipo": "vermelho"},
+            "resumo": "Expulsão dos dois lados (10x10) aumenta espaços e fadiga defensiva (+16 pts).",
+            "minutos_desde_expulsao": mins_desde,
+        }
+
+    lado_expulso = "home" if vermelhos.get("home", 0) >= 1 else "away"
+    lado_com_11 = "away" if lado_expulso == "home" else "home"
+    nome_expulso = home_nome if lado_expulso == "home" else away_nome
+    nome_com_11 = home_nome if lado_com_11 == "home" else away_nome
+
+    odd_expulso = odds.get(lado_expulso)
+    odd_com_11 = odds.get(lado_com_11)
+    fav_lado = odds.get("favorito_lado")
+
+    sot_11 = stats["shots_on_target"][lado_com_11]
+    bc_11 = stats["big_chances"][lado_com_11]
+    sib_11 = stats["shots_inside_box"][lado_com_11]
+    corners_11 = stats.get("corners", {}).get(lado_com_11, 0)
+    media_11 = float((hist_h if lado_com_11 == "home" else hist_a).get("media_gols_10j") or 0.0)
+
+    expulso_era_mais_forte = False
+    if odd_expulso is not None and odd_com_11 is not None and odd_expulso < odd_com_11:
+        expulso_era_mais_forte = True
+    elif fav_lado == lado_expulso:
+        expulso_era_mais_forte = True
+
+    min_txt = f" aos {int(min_exp)}'" if isinstance(min_exp, (int, float)) else ""
+    tempo_decorrido_txt = f" (há {mins_desde} min)" if mins_desde is not None else ""
+
+    # 1) ARMADILHA: time mais forte/mandante expulso em 0-0 (ou placar travado) e time com 11 sem pressão real
+    com_11_sem_criacao = (bc_11 == 0) and (sib_11 <= 2) and (sot_11 <= 2)
+    com_11_azarao_baixo = (odd_com_11 is not None and odd_com_11 >= 2.80) and (media_11 > 0 and media_11 <= 2.35)
+
+    if expulso_era_mais_forte and total_gols == 0 and (com_11_sem_criacao or com_11_azarao_baixo):
+        return {
+            "tem_vermelho": True,
+            "classificacao": "armadilha",
+            "pontos_score": -8,
+            "ajuste_prob": -6.0,
+            "badge": {"texto": "ALERTA: VERMELHO TRAVA (-8)", "tipo": "vermelho"},
+            "resumo": (
+                f"Alerta de armadilha: {nome_expulso} (time mais forte) teve jogador expulso{min_txt}{tempo_decorrido_txt} "
+                f"em 0-0 e tende a retrancar; {nome_com_11} soma apenas {sot_11} chute(s) no alvo, {bc_11} grande(s) chance(s) "
+                f"e {corners_11} escanteio(s) no 2ºT."
+            ),
+            "minutos_desde_expulsao": mins_desde,
+        }
+
+    if expulso_era_mais_forte and total_gols <= 1 and bc_11 == 0 and sot_11 <= 1 and (mins_desde is not None and mins_desde >= 6):
+        return {
+            "tem_vermelho": True,
+            "classificacao": "armadilha",
+            "pontos_score": -8,
+            "ajuste_prob": -5.0,
+            "badge": {"texto": "ALERTA: VERMELHO TRAVA (-8)", "tipo": "vermelho"},
+            "resumo": (
+                f"Alerta: {nome_expulso} levou vermelho{min_txt}{tempo_decorrido_txt}, mas {nome_com_11} não converteu "
+                f"a vantagem numérica em pressão real ({sot_11} chute no alvo, 0 grandes chances no 2ºT)."
+            ),
+            "minutos_desde_expulsao": mins_desde,
+        }
+
+    # 2) FAVORÁVEL: favorito com 11 em campo OU time com 11 pressionando forte OU jogo já aberto
+    com_11_pressionando = (bc_11 >= 1) or (sot_11 >= 3) or (sot_11 >= 2 and sib_11 >= 3)
+    if (fav_lado == lado_com_11) or com_11_pressionando or (total_gols >= 2 and abs(partida["mandante"]["gols"] - partida["visitante"]["gols"]) <= 1):
+        return {
+            "tem_vermelho": True,
+            "classificacao": "favoravel",
+            "pontos_score": 20,
+            "ajuste_prob": 5.5,
+            "badge": {"texto": "VERMELHO A FAVOR (+20)", "tipo": "vermelho"},
+            "resumo": (
+                f"Gatilho forte: {nome_expulso} com jogador expulso{min_txt}{tempo_decorrido_txt}; "
+                f"{nome_com_11} joga com 1 a mais e já registra {sot_11} chute(s) no alvo e {bc_11} grande(s) chance(s) no 2ºT (+20 pts)."
+            ),
+            "minutos_desde_expulsao": mins_desde,
+        }
+
+    # 3) NEUTRO: expulsão sem armadilha clara, mas ainda sem pressão consolidada
+    return {
+        "tem_vermelho": True,
+        "classificacao": "neutro",
+        "pontos_score": 8,
+        "ajuste_prob": 1.5,
+        "badge": {"texto": "VERMELHO · MONITORAR (+8)", "tipo": "amarelo"},
+        "resumo": (
+            f"Cartão vermelho para {nome_expulso}{min_txt}{tempo_decorrido_txt}: bônus moderado (+8 pts) "
+            f"enquanto {nome_com_11} confirma pressão efetiva no 2ºT."
+        ),
+        "minutos_desde_expulsao": mins_desde,
+    }
+
+
+def _calcular_score(
+    partida: Dict[str, Any],
+    cenario: Dict[str, Any],
+    impacto_vermelho: Optional[Dict[str, Any]] = None,
+) -> Tuple[int, Dict[str, int]]:
+    """Calcula pontuação de 0 a 100 detalhada por pilar + impacto contextual do cartão vermelho."""
+    stats = partida["estatisticas_2t"]
+    hist_h = partida["historico"]["home"]
+    hist_a = partida["historico"]["away"]
+    imp_red = impacto_vermelho if impacto_vermelho is not None else _avaliar_impacto_vermelho(partida, cenario)
 
     sot_total = stats["shots_on_target"]["total"]
     sot_chave = cenario["sot_chave"]
@@ -311,8 +452,8 @@ def _calcular_score(partida: Dict[str, Any], cenario: Dict[str, Any]) -> Tuple[i
     pts_defesa = _clamp(sofridos_ref * 2.0, 0.0, 4.0)
     pts_historico = int(round(_clamp(pts_2t + pts_61 + pts_deficit + pts_defesa, 0, 28)))
 
-    # 4. Bônus Cartão Vermelho (+20 pts)
-    pts_vermelho = 20 if vermelhos["total"] >= 1 else 0
+    # 4. Impacto Contextual do Cartão Vermelho (+20 favorável / +8 neutro / -8 armadilha)
+    pts_vermelho = int(imp_red["pontos_score"])
 
     # Score final limitado a 100
     score_total = int(_clamp(pts_cenario + pts_pressao + pts_historico + pts_vermelho, 0, 100))
@@ -330,6 +471,7 @@ def _calcular_precificacao(
     partida: Dict[str, Any],
     cenario: Dict[str, Any],
     radar_tipo: str,
+    impacto_vermelho: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, float]:
     """
     Calcula Probabilidade Real (P_real) de sair >= +1 gol até o fim da partida,
@@ -339,7 +481,7 @@ def _calcular_precificacao(
     stats = partida["estatisticas_2t"]
     hist_h = partida["historico"]["home"]
     hist_a = partida["historico"]["away"]
-    vermelhos = partida["cartoes_vermelhos"]
+    imp_red = impacto_vermelho if impacto_vermelho is not None else _avaliar_impacto_vermelho(partida, cenario)
 
     pct_2t_comb = float(cenario["pct_2t_combinado"])
     pct_61_h = float(hist_h.get("pct_gol_61_plus") or 0.0)
@@ -367,9 +509,8 @@ def _calcular_precificacao(
     elif cenario["codigo"] == "B" and cenario.get("situacao_b") == "empatando":
         prob += 2.5
 
-    # Cartão vermelho acelera espaço e fadiga defensiva
-    if vermelhos["total"] >= 1:
-        prob += 5.5
+    # Impacto contextual do cartão vermelho (favorável soma, armadilha reduz)
+    prob += float(imp_red["ajuste_prob"])
 
     # 3. Decaimento natural pelo minuto atual
     if radar_tipo == "radar_60":
@@ -393,7 +534,11 @@ def _calcular_precificacao(
     }
 
 
-def _gerar_diagnostico(partida: Dict[str, Any], cenario: Dict[str, Any]) -> List[str]:
+def _gerar_diagnostico(
+    partida: Dict[str, Any],
+    cenario: Dict[str, Any],
+    impacto_vermelho: Optional[Dict[str, Any]] = None,
+) -> List[str]:
     """
     Gera de 3 a 5 bullet points objetivos explicando o motivo matemático e comportamental
     do valor na partida.
@@ -403,7 +548,7 @@ def _gerar_diagnostico(partida: Dict[str, Any], cenario: Dict[str, Any]) -> List
     stats = partida["estatisticas_2t"]
     hist_h = partida["historico"]["home"]
     hist_a = partida["historico"]["away"]
-    vermelhos = partida["cartoes_vermelhos"]
+    imp_red = impacto_vermelho if impacto_vermelho is not None else _avaliar_impacto_vermelho(partida, cenario)
 
     home_nome = partida["mandante"]["nome"]
     away_nome = partida["visitante"]["nome"]
@@ -518,43 +663,252 @@ def _gerar_diagnostico(partida: Dict[str, Any], cenario: Dict[str, Any]) -> List
             f"Fragilidade defensiva recente: {time_fragil} sofreu média de {val_fragil:.2f} gols/jogo nas últimas 5 partidas."
         )
 
-    # Bullet 5: Gatilho extra de cartão vermelho
-    if vermelhos["total"] >= 1:
-        primeiro = vermelhos["eventos"][0]
-        time_expulso = home_nome if primeiro["lado"] == "home" else away_nome
-        min_txt = f" desde o minuto {primeiro['minuto']}'" if primeiro.get("minuto") else ""
-        motivos.append(
-            f"Gatilho extra: {time_expulso} com {vermelhos[primeiro['lado']]} jogador(es) expulso(s){min_txt} "
-            f"(bônus de +20 pts no Score)."
-        )
+    # Bullet 5: Impacto contextual de cartão vermelho
+    if imp_red["tem_vermelho"] and imp_red["resumo"]:
+        motivos.append(imp_red["resumo"])
 
     return motivos[:5]
 
 
-def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
+def avaliar_momentum_e_veredito(
+    partida: Dict[str, Any],
+    snapshots: Optional[List[Dict[str, Any]]] = None,
+    cenario: Optional[Dict[str, Any]] = None,
+    precificacao: Optional[Dict[str, float]] = None,
+    score: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Analisa a evolução recente da partida (deltas dos últimos minutos) e gera
+    um parecer tático objetivo respondendo: 'Ainda vale entrar nesta aposta agora?'.
+    """
+    minuto = int(partida["minuto"])
+    total_gols = int(partida["total_gols_atual"])
+    stats = partida["estatisticas_2t"]
+    odds = partida["odds_pre"]
+    hist_h = partida["historico"]["home"]
+    hist_a = partida["historico"]["away"]
+
+    sot_total = stats["shots_on_target"]["total"]
+    bc_total = stats["big_chances"]["total"]
+    sib_total = stats["shots_inside_box"]["total"]
+    ts_total = stats.get("total_shots", {}).get("total", 0)
+    corners_total = stats.get("corners", {}).get("total", 0)
+
+    imp_red = _avaliar_impacto_vermelho(partida, cenario)
+
+    # Calcula deltas em relação ao snapshot de referência (~5-10 min atrás ou inicial)
+    snaps = snapshots or []
+    delta_min = 0
+    delta_sot = 0
+    delta_bc = 0
+    delta_sib = 0
+    delta_shots = 0
+    delta_corners = 0
+    delta_gols = 0
+    gols_inicial = total_gols
+
+    if snaps:
+        primeiro = snaps[0]
+        gols_inicial = int(primeiro.get("total_gols", total_gols))
+        delta_gols = max(0, total_gols - gols_inicial)
+
+        # Escolhe snapshot de ~6 minutos atrás (ou o mais antigo disponível)
+        ref = primeiro
+        for s in reversed(snaps[:-1]):
+            if (minuto - int(s.get("minuto", minuto))) >= 5:
+                ref = s
+                break
+
+        delta_min = max(0, minuto - int(ref.get("minuto", minuto)))
+        delta_sot = max(0, sot_total - int(ref.get("sot", sot_total)))
+        delta_bc = max(0, bc_total - int(ref.get("bc", bc_total)))
+        delta_sib = max(0, sib_total - int(ref.get("sib", sib_total)))
+        delta_shots = max(0, ts_total - int(ref.get("total_shots", ts_total)))
+        delta_corners = max(0, corners_total - int(ref.get("corners", corners_total)))
+
+    # Monta resumo de variação recente
+    partes_delta: List[str] = []
+    if delta_bc > 0:
+        partes_delta.append(f"+{delta_bc} GC")
+    if delta_sot > 0:
+        partes_delta.append(f"+{delta_sot} Ch.Alvo")
+    if delta_sib > 0:
+        partes_delta.append(f"+{delta_sib} Área")
+    if delta_corners > 0:
+        partes_delta.append(f"+{delta_corners} Esc.")
+
+    if delta_min > 0 and partes_delta:
+        texto_momentum = f"Últimos {delta_min} min: {' · '.join(partes_delta)}"
+    elif delta_min >= 5:
+        texto_momentum = f"Últimos {delta_min} min: sem novas finalizações perigosas"
+    else:
+        texto_momentum = "Iniciando rastreamento de momentum em tempo real"
+
+    # Classificação do momentum e decisão tática
+    pontos_favor: List[str] = []
+    riscos: List[str] = []
+
+    media_comb = round(
+        (float(hist_h.get("media_gols_10j") or 0) + float(hist_a.get("media_gols_10j") or 0)) / 2.0,
+        2,
+    )
+    pct_2t_comb = round(
+        (float(hist_h.get("pct_gol_2t") or 0) + float(hist_a.get("pct_gol_2t") or 0)) / 2.0,
+        1,
+    )
+    pct_61_comb = round(
+        (float(hist_h.get("pct_gol_61_plus") or 0) + float(hist_a.get("pct_gol_61_plus") or 0)) / 2.0,
+        1,
+    )
+
+    if sot_total >= 3:
+        pontos_favor.append(f"Pressão ativa no 2ºT: {sot_total} chutes no alvo e {sib_total} finalizações dentro da área.")
+    elif sot_total >= 2:
+        pontos_favor.append(f"Volume moderado no 2ºT: {sot_total} chutes no alvo ({ts_total} finalizações totais).")
+
+    if bc_total >= 1:
+        pontos_favor.append(f"Chances reais criadas: {bc_total} grande(s) chance(s) no 2º tempo.")
+    else:
+        riscos.append("Nenhuma grande chance clara registrada no 2º tempo até agora.")
+
+    if media_comb > total_gols:
+        pontos_favor.append(
+            f"Déficit estatístico: média combinada de {media_comb:.2f} gols/jogo contra {total_gols} gol(s) até os {minuto}'."
+        )
+    if pct_2t_comb >= 75:
+        pontos_favor.append(f"Histórico tardio favorável: {pct_2t_comb:.0f}% gol no 2ºT e {pct_61_comb:.0f}% após os 60'.")
+
+    if delta_sot >= 1 or delta_bc >= 1:
+        pontos_favor.append(f"Momentum recente positivo ({texto_momentum}).")
+    elif delta_min >= 6:
+        riscos.append(f"Jogo esfriou recentemente ({texto_momentum}).")
+
+    if imp_red["tem_vermelho"]:
+        if imp_red["classificacao"] == "favoravel":
+            pontos_favor.append(imp_red["resumo"])
+        elif imp_red["classificacao"] == "armadilha":
+            riscos.append(imp_red["resumo"])
+        else:
+            riscos.append(imp_red["resumo"])
+
+    if minuto >= 80:
+        riscos.append(f"Minuto avançado ({minuto}'): janela de tempo curta exige odd bem mais alta.")
+    if total_gols == 0 and corners_total <= 1 and bc_total == 0:
+        riscos.append("Placar zerado (0-0) com baixíssima pressão territorial (poucos escanteios e 0 grandes chances).")
+
+    odd_rec = precificacao["odd_recomendada"] if precificacao else None
+    odd_rec_txt = f">= {odd_rec:.2f}" if odd_rec else "com +EV validado"
+
+    # Define veredito principal
+    if delta_gols > 0:
+        status_code = "gol"
+        badge_momentum = "GOL CONFIRMADO"
+        veredito = f"GOL SAIU (+{delta_gols} GOL) · MERCADO BATEU"
+        nivel = "ciano"
+        recomendacao = "O gol previsto já aconteceu desde o início do acompanhamento. Evite reentrar no calor sem nova leitura."
+    elif imp_red["classificacao"] == "armadilha":
+        status_code = "armadilha"
+        badge_momentum = "VERMELHO TRAVA · EVITAR"
+        veredito = "FICAR DE FORA · VERMELHO ARMADILHA"
+        nivel = "vermelho"
+        recomendacao = "Não force entrada. O time mais forte levou vermelho em placar travado e a tendência é retranca/cera."
+    elif minuto >= 82 and bc_total == 0 and delta_sot == 0:
+        status_code = "frio"
+        badge_momentum = "ESFRIOU · TEMPO CURTO"
+        veredito = "NÃO VALE · JOGO TRAVADO NO FIM"
+        nivel = "vermelho"
+        recomendacao = f"Aos {minuto}' sem grandes chances e sem criação recente, o risco de encerrar sem gol é alto."
+    elif delta_min >= 6 and delta_sot == 0 and delta_bc == 0 and delta_sib <= 1:
+        status_code = "frio"
+        badge_momentum = "JOGO ESFRIOU"
+        veredito = "CAUTELA · PRESSÃO ESFRIOU"
+        nivel = "amarelo"
+        recomendacao = f"Aguarde uma nova onda de pressão (chute no alvo / escanteio seguido) ou só entre com odd bem acima de {odd_rec_txt}."
+    elif (delta_bc >= 1) or (delta_sot >= 2) or (delta_sot >= 1 and (delta_sib >= 2 or delta_corners >= 2)) or (bc_total >= 2 and minuto <= 78):
+        status_code = "quente"
+        badge_momentum = "MOMENTUM QUENTE"
+        veredito = f"VALE ENTRAR · PRESSÃO ATIVA (ODD {odd_rec_txt})"
+        nivel = "verde"
+        recomendacao = f"Cenário vivo com pressão recente comprovada. Valide a odd na 1win/99play ({odd_rec_txt}) e entre com gestão 1/4 Kelly."
+    elif (score is not None and score >= 70) and minuto <= 78 and len(riscos) <= 1:
+        status_code = "estavel"
+        badge_momentum = "CENÁRIO SÓLIDO"
+        veredito = f"AINDA VALE · VALIDAR ODD ({odd_rec_txt})"
+        nivel = "verde"
+        recomendacao = f"Estatísticas e padrão continuam favoráveis. Só confirme se a odd na casa estiver {odd_rec_txt}."
+    else:
+        status_code = "estavel"
+        badge_momentum = "MONITORAR PRESSÃO"
+        veredito = f"CAUTELA · AGUARDAR ODD {odd_rec_txt}"
+        nivel = "amarelo"
+        recomendacao = "Partida no limite dos critérios. Espere mais pressão ou odd mais alta antes de colocar stake."
+
+    resumo_executivo = (
+        f"{partida['mandante']['nome']} {partida['placar']} {partida['visitante']['nome']} ({minuto}' · {partida['liga']}). "
+        f"No 2ºT soma {sot_total} chutes no alvo, {bc_total} grande(s) chance(s), {sib_total} finalizações na área e "
+        f"{corners_total} escanteio(s). {texto_momentum}."
+    )
+
+    return {
+        "status": status_code,
+        "badge": badge_momentum,
+        "nivel": nivel,
+        "veredito": veredito,
+        "texto_momentum": texto_momentum,
+        "deltas": {
+            "minutos": delta_min,
+            "sot": delta_sot,
+            "big_chances": delta_bc,
+            "shots_inside_box": delta_sib,
+            "total_shots": delta_shots,
+            "corners": delta_corners,
+            "gols_desde_inicio": delta_gols,
+        },
+        "impacto_vermelho": imp_red,
+        "parecer_tatico": {
+            "origem": "analisador_tatico_local",
+            "veredito": veredito,
+            "nivel": nivel,
+            "resumo_executivo": resumo_executivo,
+            "pontos_a_favor": pontos_favor[:4],
+            "riscos_e_alertas": riscos[:4],
+            "recomendacao_acao": recomendacao,
+        },
+    }
+
+
+def avaliar_partida(
+    partida: Dict[str, Any],
+    snapshots: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     """
     Avalia uma partida enriquecida e determina se ela entra no Radar 60' ou no Radar 70'.
     """
     minuto = int(partida["minuto"])
     cenario, motivos_rejeicao = _identificar_cenario(partida)
+    impacto_vermelho = _avaliar_impacto_vermelho(partida, cenario)
 
     if cenario is None:
         return {
             "aprovado": False,
             "radar": None,
             "event_id": partida["event_id"],
+            "impacto_vermelho": impacto_vermelho,
             "motivos_rejeicao": motivos_rejeicao,
         }
 
-    score, breakdown = _calcular_score(partida, cenario)
+    score, breakdown = _calcular_score(partida, cenario, impacto_vermelho=impacto_vermelho)
     stats = partida["estatisticas_2t"]
     sot_total = stats["shots_on_target"]["total"]
     bc_total = stats["big_chances"]["total"]
     deficit = float(cenario["deficit_gols"])
 
     radar_destino: Optional[str] = None
+    # Bloqueia entrada automática quando cartão vermelho caracteriza armadilha clara em 0-0
+    if impacto_vermelho["classificacao"] == "armadilha":
+        motivos_rejeicao.append(impacto_vermelho["resumo"])
     # RADAR 60 MIN (Janela: 55' a 67'): Score >= 65/100
-    if 55 <= minuto <= 67:
+    elif 55 <= minuto <= 67:
         if score >= 65:
             radar_destino = "radar_60"
         else:
@@ -586,19 +940,27 @@ def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
             "event_id": partida["event_id"],
             "score": score,
             "cenario": cenario["codigo"],
+            "impacto_vermelho": impacto_vermelho,
             "motivos_rejeicao": motivos_rejeicao,
         }
 
-    precificacao = _calcular_precificacao(partida, cenario, radar_destino)
-    diagnostico = _gerar_diagnostico(partida, cenario)
+    precificacao = _calcular_precificacao(partida, cenario, radar_destino, impacto_vermelho=impacto_vermelho)
+    diagnostico = _gerar_diagnostico(partida, cenario, impacto_vermelho=impacto_vermelho)
+    momentum = avaliar_momentum_e_veredito(
+        partida,
+        snapshots=snapshots,
+        cenario=cenario,
+        precificacao=precificacao,
+        score=score,
+    )
 
     badges: List[Dict[str, str]] = [
         {"texto": f"CENÁRIO {cenario['codigo']} · {cenario['badge']}", "tipo": cenario["cor_tema"]}
     ]
     if partida["odds_pre"]["classificacao"] == "superfavorito" and cenario["codigo"] == "C":
         badges.append({"texto": "SUPERFAVORITO", "tipo": "amarelo"})
-    if partida["cartoes_vermelhos"]["total"] >= 1:
-        badges.append({"texto": "CARTÃO VERMELHO (+20)", "tipo": "vermelho"})
+    if impacto_vermelho["tem_vermelho"] and impacto_vermelho["badge"]:
+        badges.append(impacto_vermelho["badge"])
     if bc_total >= 2:
         badges.append({"texto": f"{bc_total} GRANDES CHANCES 2ºT", "tipo": "ciano"})
 
@@ -630,6 +992,8 @@ def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
         "badges": badges,
         "precificacao": precificacao,
         "diagnostico": diagnostico,
+        "impacto_vermelho": impacto_vermelho,
+        "momentum": momentum,
         "odds_pre": partida["odds_pre"],
         "estatisticas_2t": stats,
         "cartoes_vermelhos": partida["cartoes_vermelhos"],
@@ -651,14 +1015,19 @@ def avaliar_partida(partida: Dict[str, Any]) -> Dict[str, Any]:
     return card
 
 
-def processar_partidas(partidas: List[Dict[str, Any]]) -> Dict[str, Any]:
+def processar_partidas(
+    partidas: List[Dict[str, Any]],
+    snapshots_map: Optional[Dict[int, List[Dict[str, Any]]]] = None,
+) -> Dict[str, Any]:
     """Processa todas as partidas coletadas e separa nas filas Radar 60' e Radar 70'."""
     radar_60: List[Dict[str, Any]] = []
     radar_70: List[Dict[str, Any]] = []
     em_observacao: List[Dict[str, Any]] = []
+    smap = snapshots_map or {}
 
     for partida in partidas:
-        avaliacao = avaliar_partida(partida)
+        eid = int(partida["event_id"])
+        avaliacao = avaliar_partida(partida, snapshots=smap.get(eid))
         if avaliacao["aprovado"]:
             if avaliacao["radar"] == "radar_60":
                 radar_60.append(avaliacao)

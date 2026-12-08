@@ -623,6 +623,19 @@ class ColetorSofascore:
             logger.debug("Erro ao enriquecer partida %s: %s", event.get("id"), exc)
             return None
 
+    def obter_partida_por_id(self, event_id: int) -> Optional[Dict[str, Any]]:
+        """Busca e enriquece uma partida específica pelo event_id em tempo real (mesmo após os 80')."""
+        data = self._get_json(f"/event/{event_id}")
+        if not data or not isinstance(data.get("event"), dict):
+            return None
+        ev = data["event"]
+        ev["_minuto_calculado"] = calcular_minuto_evento(ev)
+        enriquecida = self.enriquecer_partida(ev)
+        if enriquecida is not None:
+            status = ev.get("status") or {}
+            enriquecida["status_tipo"] = str(status.get("type") or "").lower()
+        return enriquecida
+
     def coletar_partidas_janela(self) -> Dict[str, Any]:
         """Executa uma varredura completa das partidas na janela 53'–80'."""
         inicio = time.perf_counter()

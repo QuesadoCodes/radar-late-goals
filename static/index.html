@@ -915,6 +915,233 @@
       color: var(--text-muted);
     }
 
+    /* MOMENTUM, WATCHLIST & AI ANALYZER */
+    .momentum-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 5px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .momentum-strip.verde {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .momentum-strip.amarelo {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    .momentum-strip.vermelho {
+      border-color: rgba(255, 77, 77, 0.5);
+      background: rgba(255, 77, 77, 0.1);
+    }
+
+    .momentum-strip.ciano {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .momentum-tag {
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .momentum-strip.verde .momentum-tag { color: #86efac; }
+    .momentum-strip.amarelo .momentum-tag { color: #fde68a; }
+    .momentum-strip.vermelho .momentum-tag { color: #fca5a5; }
+    .momentum-strip.ciano .momentum-tag { color: #7dd3fc; }
+
+    .momentum-delta {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .btn-watch {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-watch:hover {
+      color: #fff;
+      border-color: var(--cyan);
+    }
+
+    .btn-watch.active {
+      background: var(--cyan-dim);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .btn-ai {
+      background: var(--surface-2);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--cyan);
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-ai:hover {
+      background: var(--cyan-dim);
+      border-color: var(--cyan);
+    }
+
+    .btn-ai:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .ai-box {
+      display: none;
+      background: #0e131a;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .ai-box.visible {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ai-verdict {
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      padding: 6px 9px;
+      border-radius: 4px;
+    }
+
+    .ai-verdict.verde { background: var(--green-dim); color: #86efac; border: 1px solid var(--green); }
+    .ai-verdict.amarelo { background: var(--amber-dim); color: #fde68a; border: 1px solid var(--amber); }
+    .ai-verdict.vermelho { background: var(--red-dim); color: #fca5a5; border: 1px solid var(--red); }
+    .ai-verdict.ciano { background: var(--cyan-dim); color: #7dd3fc; border: 1px solid var(--cyan); }
+
+    .ai-cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ai-col {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px 9px;
+    }
+
+    .ai-col-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+      color: var(--text-muted);
+    }
+
+    .ai-col ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: #d6dde8;
+    }
+
+    .ai-rec {
+      font-size: 11px;
+      color: var(--text);
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .ai-llm-text {
+      background: var(--surface);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 5px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #e2e8f0;
+      white-space: pre-line;
+    }
+
+    .watchlist-section {
+      display: none;
+      margin-bottom: 16px;
+      background: rgba(19, 22, 27, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-top: 3px solid var(--cyan);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .watchlist-section.visible {
+      display: block;
+    }
+
+    .watchlist-header {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .watchlist-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .watchlist-grid {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+    }
+
+    .watch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    @media (max-width: 680px) {
+      .ai-cols {
+        grid-template-columns: 1fr;
+      }
+      .watchlist-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 1180px) {
       .radars-grid {
         grid-template-columns: 1fr;
@@ -1022,6 +1249,19 @@
   </div>
 
   <main class="main-container">
+    <section id="watchlistSection" class="watchlist-section">
+      <div class="watchlist-header">
+        <div>
+          <h2 class="watchlist-title">Acompanhamento Ao Vivo (Auto-atualizado 30s)</h2>
+          <span class="radar-subtitle">Monitora suas entradas fixadas até o apito final e avisa se a pressão subiu, esfriou ou se saiu gol</span>
+        </div>
+        <span id="watchlistCount" class="radar-count num" style="color: var(--cyan); border-color: rgba(56,189,248,0.45);">0 jogos</span>
+      </div>
+      <div id="watchlistGrid" class="watchlist-grid"></div>
+    </section>
+
+    <div id="obsAnalysisHost" style="margin-bottom: 14px;"></div>
+
     <div class="radars-grid">
       <section class="radar-column r60">
         <div class="radar-header">
@@ -1070,10 +1310,11 @@
               <th>Confronto</th>
               <th>Score Parcial</th>
               <th>Motivo da Filtragem</th>
+              <th>Ações</th>
             </tr>
           </thead>
           <tbody id="obsTableBody">
-            <tr><td colspan="5">Nenhuma partida monitorada nesta varredura.</td></tr>
+            <tr><td colspan="6">Nenhuma partida monitorada nesta varredura.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1089,8 +1330,115 @@
     let isFirstLoad = true;
     let latestData = null;
 
-    // Preserva odds digitadas por event_id entre atualizações de 30s
+    // Preserva odds digitadas, watchlist e análises IA por event_id entre atualizações de 30s
     const savedBookOdds = {};
+    const cachedAnalyses = {};
+    let watchlistIds = new Set();
+
+    try {
+      const savedWatch = JSON.parse(localStorage.getItem("radar_late_goals_watchlist") || "[]");
+      if (Array.isArray(savedWatch)) {
+        savedWatch.forEach((id) => {
+          const numId = parseInt(id, 10);
+          if (Number.isFinite(numId)) watchlistIds.add(numId);
+        });
+      }
+    } catch (_) {}
+
+    function persistWatchlist() {
+      try {
+        localStorage.setItem("radar_late_goals_watchlist", JSON.stringify(Array.from(watchlistIds)));
+      } catch (_) {}
+    }
+
+    function toggleWatchlist(eventId) {
+      const id = parseInt(eventId, 10);
+      if (!Number.isFinite(id)) return;
+      if (watchlistIds.has(id)) {
+        watchlistIds.delete(id);
+      } else {
+        watchlistIds.add(id);
+      }
+      persistWatchlist();
+      fetchRadares(false);
+    }
+
+    function renderAnalysisMarkup(res) {
+      const p = res.parecer || {};
+      const nivel = escapeHtml(p.nivel || "amarelo");
+      const origemLabel = p.origem === "gemini_ia" ? "Gemini IA + Tempo Real" : "Analisador Tático Ao Vivo";
+      const favorHtml = (p.pontos_a_favor || []).length
+        ? p.pontos_a_favor.map((x) => `<li>+ ${escapeHtml(x)}</li>`).join("")
+        : `<li>Nenhum sinal forte adicional no momento.</li>`;
+      const riscosHtml = (p.riscos_e_alertas || []).length
+        ? p.riscos_e_alertas.map((x) => `<li>! ${escapeHtml(x)}</li>`).join("")
+        : `<li>Nenhum risco crítico detectado agora.</li>`;
+      const llmHtml = p.texto_ia
+        ? `<div class="ai-llm-text">${escapeHtml(p.texto_ia)}</div>`
+        : "";
+      const hora = res.analisado_em ? new Date(res.analisado_em).toLocaleTimeString("pt-BR") : "";
+
+      return `
+        <div class="ai-verdict ${nivel}">${escapeHtml(p.veredito || "ANÁLISE CONCLUÍDA")}</div>
+        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.resumo_executivo || "")}</div>
+        ${llmHtml}
+        <div class="ai-cols">
+          <div class="ai-col">
+            <div class="ai-col-title" style="color: #86efac;">Pontos a Favor</div>
+            <ul>${favorHtml}</ul>
+          </div>
+          <div class="ai-col">
+            <div class="ai-col-title" style="color: #fca5a5;">Riscos e Alertas</div>
+            <ul>${riscosHtml}</ul>
+          </div>
+        </div>
+        <div class="ai-rec">
+          <strong>Ação sugerida:</strong> ${escapeHtml(p.recomendacao_acao || "")}
+          <span style="float: right; color: var(--text-dim);" class="num">${escapeHtml(origemLabel)} · ${hora}</span>
+        </div>
+      `;
+    }
+
+    async function analisarPartidaAgora(eventId, containerId, btnEl) {
+      const box = document.getElementById(containerId);
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "Analisando...";
+      }
+      if (box) {
+        box.classList.add("visible");
+        box.innerHTML = `<div style="color: var(--cyan); font-size: 12px;">Consultando estatísticas ao vivo e momentum da partida...</div>`;
+      }
+
+      try {
+        const resp = await fetch(`/api/analisar/${eventId}`, { method: "POST" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const res = await resp.json();
+        cachedAnalyses[eventId] = res;
+        if (box) {
+          box.classList.add("visible");
+          box.innerHTML = renderAnalysisMarkup(res);
+        }
+      } catch (err) {
+        if (box) {
+          box.classList.add("visible");
+          box.innerHTML = `<div style="color: #fca5a5;">Erro ao analisar partida: ${escapeHtml(err.message)}</div>`;
+        }
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = "Analisar Agora (IA)";
+        }
+      }
+    }
+
+    async function analisarDaAuditoria(eventId, btnEl) {
+      const host = document.getElementById("obsAnalysisHost");
+      if (!host) return;
+      host.innerHTML = `<div id="obs-ai-box" class="ai-box visible"></div>`;
+      await analisarPartidaAgora(eventId, "obs-ai-box", btnEl);
+      host.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
 
     const bancaInput = document.getElementById("bancaInput");
     const unitDisplay = document.getElementById("unitDisplay");
@@ -1307,6 +1655,11 @@
         .map((m) => `<li>${escapeHtml(m)}</li>`)
         .join("");
 
+      const mom = item.momentum || {};
+      const momNivel = escapeHtml(mom.nivel || "amarelo");
+      const isWatched = watchlistIds.has(Number(item.event_id));
+      const cachedAi = cachedAnalyses[item.event_id];
+
       return `
         <article class="${cardClass}">
           <div class="card-top">
@@ -1322,6 +1675,12 @@
                   <span class="team-click" title="Clique para copiar" onclick="copyTeamName('${escapeHtml(item.visitante.nome)}')">${escapeHtml(item.visitante.nome)}</span>
                 </div>
                 <div class="copy-actions">
+                  <button type="button" class="btn-watch ${isWatched ? "active" : ""}" onclick="toggleWatchlist(${item.event_id})">
+                    ${isWatched ? "Acompanhando" : "Acompanhar"}
+                  </button>
+                  <button type="button" class="btn-ai" onclick="analisarPartidaAgora(${item.event_id}, 'ai-box-${item.event_id}', this)">
+                    Analisar Agora (IA)
+                  </button>
                   <button type="button" class="btn-copy" onclick="copyTeamName('${escapeHtml(nomeBuscaPadrao)}', this)">
                     Copiar Time
                   </button>
@@ -1332,6 +1691,15 @@
               <div class="score-badge-label">Score</div>
               <div class="score-badge-val num ${scoreClass}">${item.score}/100</div>
             </div>
+          </div>
+
+          <div class="momentum-strip ${momNivel}">
+            <span class="momentum-tag">${escapeHtml(mom.badge || "MONITORANDO")}</span>
+            <span class="momentum-delta num">${escapeHtml(mom.texto_momentum || "")}</span>
+          </div>
+
+          <div id="ai-box-${item.event_id}" class="ai-box ${cachedAi ? "visible" : ""}">
+            ${cachedAi ? renderAnalysisMarkup(cachedAi) : ""}
           </div>
 
           <div class="badges-row">
@@ -1497,24 +1865,90 @@
         }
       });
 
+      // Renderiza painel de Acompanhamento Ao Vivo (Watchlist)
+      const watchSection = document.getElementById("watchlistSection");
+      const watchGrid = document.getElementById("watchlistGrid");
+      const watchCount = document.getElementById("watchlistCount");
+      const acompanhados = data.acompanhados || [];
+
+      if (acompanhados.length > 0) {
+        watchSection.classList.add("visible");
+        watchCount.textContent = `${acompanhados.length} ${acompanhados.length === 1 ? "jogo" : "jogos"}`;
+        watchGrid.innerHTML = acompanhados
+          .map((w) => {
+            const m = w.momentum || {};
+            const nivel = escapeHtml(m.nivel || "amarelo");
+            const st = w.estatisticas_2t;
+            const oddRec = w.precificacao ? `>= ${Number(w.precificacao.odd_recomendada).toFixed(2)}` : "-";
+            const cachedW = cachedAnalyses[w.event_id];
+            return `
+              <div class="watch-card">
+                <div class="matchup-row">
+                  <div>
+                    <div class="card-meta-line" style="margin-bottom: 3px;">
+                      <span class="minute-pill num r60">${w.minuto}'</span>
+                      <span class="league-name">${escapeHtml(w.liga)}</span>
+                    </div>
+                    <div class="teams-score" style="font-size: 13px;">
+                      <span>${escapeHtml(w.mandante.nome_curto)}</span>
+                      <span class="scoreboard num" style="font-size: 13px;">${escapeHtml(w.placar)}</span>
+                      <span>${escapeHtml(w.visitante.nome_curto)}</span>
+                    </div>
+                  </div>
+                  <div class="copy-actions">
+                    <button type="button" class="btn-ai" onclick="analisarPartidaAgora(${w.event_id}, 'watch-ai-${w.event_id}', this)">Analisar (IA)</button>
+                    <button type="button" class="btn-copy" onclick="toggleWatchlist(${w.event_id})">Remover</button>
+                  </div>
+                </div>
+                <div class="momentum-strip ${nivel}">
+                  <span class="momentum-tag">${escapeHtml(m.veredito || m.badge || "MONITORANDO")}</span>
+                  <span class="momentum-delta num">${escapeHtml(m.texto_momentum || "")}</span>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-muted);" class="num">
+                  <span>Alvo 2ºT: <strong style="color: var(--text);">${st.shots_on_target.home}-${st.shots_on_target.away}</strong></span>
+                  <span>GC: <strong style="color: var(--text);">${st.big_chances.total}</strong></span>
+                  <span>Área: <strong style="color: var(--text);">${st.shots_inside_box.total}</strong></span>
+                  <span>Esc.: <strong style="color: var(--text);">${st.corners ? st.corners.total : 0}</strong></span>
+                  <span>Vermelhos: <strong style="color: ${w.cartoes_vermelhos.total ? "#fca5a5" : "var(--text)"};">${w.cartoes_vermelhos.total}</strong></span>
+                  <span>Odd Rec: <strong style="color: var(--green);">${oddRec}</strong></span>
+                </div>
+                <div id="watch-ai-${w.event_id}" class="ai-box ${cachedW ? "visible" : ""}">
+                  ${cachedW ? renderAnalysisMarkup(cachedW) : ""}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      } else {
+        watchSection.classList.remove("visible");
+        watchGrid.innerHTML = "";
+      }
+
       // Tabela de auditoria
       const obs = data.observacao || [];
       document.getElementById("obsCount").textContent = `${obs.length} partidas`;
       const tbody = document.getElementById("obsTableBody");
       if (obs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5">Nenhuma partida fora dos critérios na janela 53'–80' neste ciclo.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6">Nenhuma partida fora dos critérios na janela 53'–80' neste ciclo.</td></tr>`;
       } else {
         tbody.innerHTML = obs
           .map(
-            (o) => `
+            (o) => {
+              const isW = watchlistIds.has(Number(o.event_id));
+              return `
             <tr>
               <td class="num">${o.minuto}'</td>
               <td>${escapeHtml(o.liga)}</td>
               <td style="color: var(--text); font-weight: 600;">${escapeHtml(o.jogo)}</td>
               <td class="num">${o.score_parcial !== null && o.score_parcial !== undefined ? o.score_parcial + "/100" : "-"}</td>
               <td>${escapeHtml(o.motivo)}</td>
+              <td style="white-space: nowrap;">
+                <button type="button" class="btn-ai" style="padding: 2px 7px;" onclick="analisarDaAuditoria(${o.event_id}, this)">Analisar</button>
+                <button type="button" class="btn-watch ${isW ? "active" : ""}" style="padding: 2px 7px;" onclick="toggleWatchlist(${o.event_id})">${isW ? "Fixado" : "Acompanhar"}</button>
+              </td>
             </tr>
-          `
+          `;
+            }
           )
           .join("");
       }
@@ -1550,7 +1984,8 @@
       statusText.textContent = "Varrendo partidas ao vivo...";
 
       try {
-        const resp = await fetch(`/api/radares?forcar=${forcar ? "true" : "false"}`, { cache: "no-store" });
+        const wlParam = watchlistIds.size > 0 ? `&watchlist=${Array.from(watchlistIds).join(",")}` : "";
+        const resp = await fetch(`/api/radares?forcar=${forcar ? "true" : "false"}${wlParam}`, { cache: "no-store" });
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status}`);
         }

@@ -1,27 +1,37 @@
 """
 main.py
 Servidor FastAPI do Radar Late Goals (60' & 70').
-Expõe endpoints para os radares 60' e 70', status da varredura e arquivos estáticos.
+Expõe endpoints para os radares 60' e 70', rastreamento automático de momentum,
+acompanhamento de entradas (watchlist) e análise tática em tempo real (local ou Gemini IA).
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import uvicorn
-from fastapi import FastAPI, Query
+from curl_cffi import requests as cffi_requests
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from coletor_live import ColetorSofascore
-from motor_padroes import processar_partidas
+from motor_padroes import (
+    _calcular_precificacao,
+    _calcular_score,
+    _identificar_cenario,
+    avaliar_momentum_e_veredito,
+    avaliar_partida,
+    processar_partidas,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,8 +44,8 @@ STATIC_DIR = BASE_DIR / "static"
 
 app = FastAPI(
     title="Radar Late Goals (60' & 70')",
-    description="Detecção ao vivo de entradas Late Goals (+1 gol) via Sofascore com cálculo de EV.",
-    version="1.0.0",
+    description="Detecção ao vivo de entradas Late Goals (+1 gol) via Sofascore com cálculo de EV e análise tática.",
+    version="1.2.0",
 )
 
 if STATIC_DIR.exists():
@@ -43,6 +53,14 @@ if STATIC_DIR.exists():
 
 coletor = ColetorSofascore(max_workers=8)
 _scan_lock = threading.Lock()
+_snapshots_lock = threading.Lock()
+
+# Histórico de snapshots ao vivo por event_id para calcular deltas de momentum
+_snapshots_por_jogo: Dict[int, List[Dict[str, Any]]] = {}
+_ultimas_partidas_brutas: Dict[int, Dict[str, Any]] = {}
+MAX_SNAPSHOTS_PER_EVENT = 50
+SNAPSHOT_RETENTION_SEC = 3 * 60 * 60
+
 _state: Dict[str, Any] = {
     "ultimo_ts": 0.0,
     "varredura_ativa": False,
@@ -67,11 +85,53 @@ _state: Dict[str, Any] = {
             "atualizado_em": None,
             "erro": None,
             "total_varreduras": 0,
+            "ia_gemini_ativa": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
         },
     },
 }
 
 MIN_INTERVAL_BETWEEN_SCANS_SEC = 18.0
+
+
+def _registrar_snapshot(partida: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Registra snapshot de estatísticas da partida em memória e limpa jogos antigos."""
+    eid = int(partida["event_id"])
+    now = time.time()
+    stats = partida["estatisticas_2t"]
+    snap = {
+        "ts": now,
+        "minuto": int(partida["minuto"]),
+        "total_gols": int(partida["total_gols_atual"]),
+        "placar": partida["placar"],
+        "sot": int(stats["shots_on_target"]["total"]),
+        "bc": int(stats["big_chances"]["total"]),
+        "sib": int(stats["shots_inside_box"]["total"]),
+        "total_shots": int(stats.get("total_shots", {}).get("total", 0)),
+        "corners": int(stats.get("corners", {}).get("total", 0)),
+        "vermelhos": int(partida["cartoes_vermelhos"]["total"]),
+    }
+
+    with _snapshots_lock:
+        _ultimas_partidas_brutas[eid] = partida
+        hist = _snapshots_por_jogo.setdefault(eid, [])
+        if not hist or (now - hist[-1]["ts"]) >= 20.0 or hist[-1]["minuto"] != snap["minuto"] or hist[-1]["total_gols"] != snap["total_gols"]:
+            hist.append(snap)
+            if len(hist) > MAX_SNAPSHOTS_PER_EVENT:
+                del hist[:-MAX_SNAPSHOTS_PER_EVENT]
+
+        # Limpeza periódica de partidas antigas (> 3h sem atualização)
+        if len(_snapshots_por_jogo) > 250:
+            expirados = [k for k, v in _snapshots_por_jogo.items() if not v or (now - v[-1]["ts"]) > SNAPSHOT_RETENTION_SEC]
+            for k in expirados:
+                _snapshots_por_jogo.pop(k, None)
+                _ultimas_partidas_brutas.pop(k, None)
+
+        return list(hist)
+
+
+def _obter_snapshots_copia() -> Dict[int, List[Dict[str, Any]]]:
+    with _snapshots_lock:
+        return {k: list(v) for k, v in _snapshots_por_jogo.items()}
 
 
 def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
@@ -81,7 +141,6 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
         return _state["dados"]
 
     with _scan_lock:
-        # Double-check após adquirir o lock
         now = time.time()
         if not forcar and _state["ultimo_ts"] > 0 and (now - _state["ultimo_ts"]) < MIN_INTERVAL_BETWEEN_SCANS_SEC:
             return _state["dados"]
@@ -89,7 +148,11 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
         _state["varredura_ativa"] = True
         try:
             bruto = coletor.coletar_partidas_janela()
-            processado = processar_partidas(bruto["partidas"])
+            for partida in bruto["partidas"]:
+                _registrar_snapshot(partida)
+
+            snapshots_map = _obter_snapshots_copia()
+            processado = processar_partidas(bruto["partidas"], snapshots_map=snapshots_map)
 
             _state["total_varreduras"] += 1
             _state["ultimo_ts"] = time.time()
@@ -109,6 +172,7 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
                     "atualizado_em": bruto["atualizado_em"],
                     "erro": bruto["erro"],
                     "total_varreduras": _state["total_varreduras"],
+                    "ia_gemini_ativa": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
                 },
             }
             _state["dados"] = payload
@@ -131,6 +195,159 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
             _state["varredura_ativa"] = False
 
 
+def _atualizar_watchlist_sincrona(event_ids: List[int]) -> List[Dict[str, Any]]:
+    """Atualiza em tempo real as partidas fixadas pelo usuário (mesmo após o minuto 78'/80')."""
+    acompanhados: List[Dict[str, Any]] = []
+    for eid in event_ids[:8]:
+        partida = coletor.obter_partida_por_id(eid)
+        if partida is None:
+            with _snapshots_lock:
+                partida = _ultimas_partidas_brutas.get(eid)
+        if partida is None:
+            continue
+
+        snaps = _registrar_snapshot(partida)
+        cenario, _ = _identificar_cenario(partida)
+        score = None
+        precificacao = None
+        if cenario is not None:
+            score, _ = _calcular_score(partida, cenario)
+            radar_ref = "radar_60" if partida["minuto"] <= 67 else "radar_70"
+            precificacao = _calcular_precificacao(partida, cenario, radar_ref)
+
+        momentum = avaliar_momentum_e_veredito(
+            partida,
+            snapshots=snaps,
+            cenario=cenario,
+            precificacao=precificacao,
+            score=score,
+        )
+
+        acompanhados.append(
+            {
+                "event_id": eid,
+                "minuto": partida["minuto"],
+                "status_descricao": partida.get("status_descricao", "2nd half"),
+                "status_tipo": partida.get("status_tipo", "inprogress"),
+                "liga": partida["liga"],
+                "mandante": partida["mandante"],
+                "visitante": partida["visitante"],
+                "placar": partida["placar"],
+                "total_gols_atual": partida["total_gols_atual"],
+                "mercado_alvo": f"Mais de {partida['total_gols_atual'] + 0.5:.1f} Gols (Over Limite)",
+                "score": score,
+                "precificacao": precificacao,
+                "estatisticas_2t": partida["estatisticas_2t"],
+                "cartoes_vermelhos": partida["cartoes_vermelhos"],
+                "momentum": momentum,
+            }
+        )
+    return acompanhados
+
+
+def _chamar_gemini_analise(partida: Dict[str, Any], analise_base: Dict[str, Any]) -> Optional[str]:
+    """
+    Opcional: se GEMINI_API_KEY estiver configurada no ambiente, gera um parecer tático
+    em linguagem natural usando Google Gemini Flash (tier gratuito disponível no AI Studio).
+    """
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    modelo = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}"
+
+    contexto = {
+        "jogo": f"{partida['mandante']['nome']} {partida['placar']} {partida['visitante']['nome']}",
+        "liga": partida["liga"],
+        "minuto": partida["minuto"],
+        "odds_pre": partida["odds_pre"],
+        "estatisticas_2t": partida["estatisticas_2t"],
+        "cartoes_vermelhos": partida["cartoes_vermelhos"],
+        "historico_home": partida["historico"]["home"],
+        "historico_away": partida["historico"]["away"],
+        "momentum_recente": analise_base["texto_momentum"],
+        "deltas_recentes": analise_base["deltas"],
+        "impacto_vermelho": analise_base["impacto_vermelho"],
+    }
+
+    prompt = (
+        "Você é um analista quantitativo de futebol ao vivo especialista em mercado de Late Goals (+0.5 gols limite). "
+        "Analise os dados reais abaixo e responda em português do Brasil de forma objetiva (máximo 6 linhas): "
+        "1) Ainda vale entrar agora ou é armadilha? "
+        "2) Qual o impacto real do placar, da pressão recente e de eventual cartão vermelho (quem foi expulso)? "
+        "3) Qual odd mínima ou condição de campo você exigiria antes de entrar?\n\n"
+        f"DADOS JSON:\n{json.dumps(contexto, ensure_ascii=False)}"
+    )
+
+    try:
+        resp = cffi_requests.post(
+            url,
+            json={"contents": [{"parts": [{"text": prompt}]}]},
+            timeout=12,
+        )
+        if resp.status_code == 200:
+            body = resp.json()
+            cands = body.get("candidates") or []
+            if cands:
+                parts = (cands[0].get("content") or {}).get("parts") or []
+                texto = "".join(str(p.get("text") or "") for p in parts).strip()
+                if texto:
+                    return texto
+        else:
+            logger.warning("Gemini API retornou HTTP %s", resp.status_code)
+    except Exception as exc:
+        logger.warning("Falha ao consultar Gemini API: %s", exc)
+    return None
+
+
+def _analisar_partida_sincrona(event_id: int) -> Dict[str, Any]:
+    """Busca dados mais recentes da partida e executa análise tática em tempo real."""
+    partida = coletor.obter_partida_por_id(event_id)
+    if partida is None:
+        with _snapshots_lock:
+            partida = _ultimas_partidas_brutas.get(event_id)
+    if partida is None:
+        raise HTTPException(status_code=404, detail=f"Partida {event_id} não encontrada no Sofascore ao vivo.")
+
+    snaps = _registrar_snapshot(partida)
+    avaliacao = avaliar_partida(partida, snapshots=snaps)
+    cenario, _ = _identificar_cenario(partida)
+
+    score = avaliacao.get("score")
+    precificacao = avaliacao.get("precificacao")
+    if precificacao is None and cenario is not None:
+        radar_ref = "radar_60" if partida["minuto"] <= 67 else "radar_70"
+        precificacao = _calcular_precificacao(partida, cenario, radar_ref)
+
+    momentum = avaliar_momentum_e_veredito(
+        partida,
+        snapshots=snaps,
+        cenario=cenario,
+        precificacao=precificacao,
+        score=score,
+    )
+
+    texto_ia = _chamar_gemini_analise(partida, momentum)
+    parecer = dict(momentum["parecer_tatico"])
+    if texto_ia:
+        parecer["origem"] = "gemini_ia"
+        parecer["texto_ia"] = texto_ia
+
+    return {
+        "event_id": event_id,
+        "minuto": partida["minuto"],
+        "jogo": f"{partida['mandante']['nome']} {partida['placar']} {partida['visitante']['nome']}",
+        "liga": partida["liga"],
+        "placar": partida["placar"],
+        "score": score,
+        "precificacao": precificacao,
+        "momentum": momentum,
+        "parecer": parecer,
+        "analisado_em": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 @app.get("/", include_in_schema=False)
 async def serve_index() -> FileResponse:
     index_path = STATIC_DIR / "index.html"
@@ -140,11 +357,23 @@ async def serve_index() -> FileResponse:
 @app.get("/api/radares")
 async def get_radares(
     forcar: bool = Query(default=False, description="Força nova varredura ignorando intervalo mínimo"),
-    cenario: Optional[str] = Query(default=None, description="Filtra por cenário: favorito_perdendo, superfavorito, pressao_over_reprimido"),
+    cenario: Optional[str] = Query(default=None, description="Filtra por cenário"),
+    watchlist: Optional[str] = Query(default=None, description="IDs de partidas acompanhadas separados por vírgula"),
 ) -> JSONResponse:
     dados = await asyncio.to_thread(_executar_varredura_sincrona, forcar)
+
+    acompanhados: List[Dict[str, Any]] = []
+    if watchlist:
+        ids = []
+        for token in watchlist.split(","):
+            token = token.strip()
+            if token.isdigit():
+                ids.append(int(token))
+        if ids:
+            acompanhados = await asyncio.to_thread(_atualizar_watchlist_sincrona, ids)
+
     if not cenario or cenario == "todos":
-        return JSONResponse(content=dados)
+        return JSONResponse(content={**dados, "acompanhados": acompanhados})
 
     r60 = [j for j in dados["radar_60"] if j["cenario"]["filtro"] == cenario]
     r70 = [j for j in dados["radar_70"] if j["cenario"]["filtro"] == cenario]
@@ -152,6 +381,7 @@ async def get_radares(
         **dados,
         "radar_60": r60,
         "radar_70": r70,
+        "acompanhados": acompanhados,
         "contadores": {
             **dados["contadores"],
             "radar_60": len(r60),
@@ -160,6 +390,12 @@ async def get_radares(
         },
     }
     return JSONResponse(content=filtrado)
+
+
+@app.post("/api/analisar/{event_id}")
+async def post_analisar_partida(event_id: int) -> JSONResponse:
+    resultado = await asyncio.to_thread(_analisar_partida_sincrona, event_id)
+    return JSONResponse(content=resultado)
 
 
 @app.get("/api/radar/60")
