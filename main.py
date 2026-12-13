@@ -23,7 +23,7 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from coletor_live import ColetorSofascore
+from coletor_live import ColetorMultiFonte
 from gestor_apostas import GestorApostas
 from motor_padroes import (
     _calcular_precificacao,
@@ -82,7 +82,7 @@ app = FastAPI(
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-coletor = ColetorSofascore(max_workers=8)
+coletor = ColetorMultiFonte(max_workers=8)
 gestor_apostas = GestorApostas(BASE_DIR / "apostas_historico.json")
 _scan_lock = threading.Lock()
 _snapshots_lock = threading.Lock()
@@ -95,6 +95,7 @@ SNAPSHOT_RETENTION_SEC = 3 * 60 * 60
 
 _state: Dict[str, Any] = {
     "ultimo_ts": 0.0,
+    "ultima_fonte_req": "auto",
     "varredura_ativa": False,
     "total_varreduras": 0,
     "dados": {
@@ -110,6 +111,10 @@ _state: Dict[str, Any] = {
         "status": {
             "online": True,
             "varredura_ativa": False,
+            "fonte_ativa": "auto",
+            "fonte_label": "Auto (Fallback)",
+            "aviso_fallback": None,
+            "api_football_ativa": bool(os.environ.get("API_FOOTBALL_KEY", "").strip()),
             "total_ao_vivo": 0,
             "total_janela_2t": 0,
             "duracao_ms": 0,
@@ -166,20 +171,23 @@ def _obter_snapshots_copia() -> Dict[int, List[Dict[str, Any]]]:
         return {k: list(v) for k, v in _snapshots_por_jogo.items()}
 
 
-def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
+def _executar_varredura_sincrona(forcar: bool = False, fonte: str = "auto") -> Dict[str, Any]:
     """Executa a varredura ao vivo protegida por lock para evitar duplicidade simultânea."""
+    fonte_norm = (fonte or "auto").strip().lower()
     now = time.time()
-    if not forcar and _state["ultimo_ts"] > 0 and (now - _state["ultimo_ts"]) < MIN_INTERVAL_BETWEEN_SCANS_SEC:
+    mesma_fonte = _state.get("ultima_fonte_req") == fonte_norm
+    if not forcar and mesma_fonte and _state["ultimo_ts"] > 0 and (now - _state["ultimo_ts"]) < MIN_INTERVAL_BETWEEN_SCANS_SEC:
         return _state["dados"]
 
     with _scan_lock:
         now = time.time()
-        if not forcar and _state["ultimo_ts"] > 0 and (now - _state["ultimo_ts"]) < MIN_INTERVAL_BETWEEN_SCANS_SEC:
+        mesma_fonte = _state.get("ultima_fonte_req") == fonte_norm
+        if not forcar and mesma_fonte and _state["ultimo_ts"] > 0 and (now - _state["ultimo_ts"]) < MIN_INTERVAL_BETWEEN_SCANS_SEC:
             return _state["dados"]
 
         _state["varredura_ativa"] = True
         try:
-            bruto = coletor.coletar_partidas_janela()
+            bruto = coletor.coletar_partidas_janela(fonte_preferida=fonte_norm)
             for partida in bruto["partidas"]:
                 _registrar_snapshot(partida)
 
@@ -188,6 +196,7 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
 
             _state["total_varreduras"] += 1
             _state["ultimo_ts"] = time.time()
+            _state["ultima_fonte_req"] = fonte_norm
 
             payload = {
                 "radar_60": processado["radar_60"],
@@ -197,6 +206,10 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
                 "status": {
                     "online": bruto["erro"] is None,
                     "varredura_ativa": False,
+                    "fonte_ativa": bruto.get("fonte", fonte_norm),
+                    "fonte_label": bruto.get("fonte_label", fonte_norm),
+                    "aviso_fallback": bruto.get("aviso_fallback"),
+                    "api_football_ativa": coletor.api_football.configurado(),
                     "total_ao_vivo": bruto["total_ao_vivo"],
                     "total_janela_2t": bruto["total_janela_2t"],
                     "duracao_ms": bruto["duracao_ms"],
@@ -209,8 +222,9 @@ def _executar_varredura_sincrona(forcar: bool = False) -> Dict[str, Any]:
             }
             _state["dados"] = payload
             logger.info(
-                "Varredura #%d concluída em %dms | Ao vivo: %d | Janela 53'-80': %d | Radar 60': %d | Radar 70': %d",
+                "Varredura #%d [%s] concluída em %dms | Ao vivo: %d | Janela 53'-80': %d | Radar 60': %d | Radar 70': %d",
                 _state["total_varreduras"],
+                bruto.get("fonte_label", fonte_norm),
                 bruto["duracao_ms"],
                 bruto["total_ao_vivo"],
                 bruto["total_janela_2t"],
@@ -441,10 +455,11 @@ async def serve_index() -> FileResponse:
 @app.get("/api/radares")
 async def get_radares(
     forcar: bool = Query(default=False, description="Força nova varredura ignorando intervalo mínimo"),
+    fonte: str = Query(default="auto", description="auto, sofascore, api_football ou espn"),
     cenario: Optional[str] = Query(default=None, description="Filtra por cenário"),
     watchlist: Optional[str] = Query(default=None, description="IDs de partidas acompanhadas separados por vírgula"),
 ) -> JSONResponse:
-    dados = await asyncio.to_thread(_executar_varredura_sincrona, forcar)
+    dados = await asyncio.to_thread(_executar_varredura_sincrona, forcar, fonte)
 
     acompanhados: List[Dict[str, Any]] = []
     if watchlist:
@@ -480,21 +495,18 @@ async def get_radares(
 
 
 def _liquidar_pendentes_sincrono() -> Dict[str, Any]:
-    """Consulta no Sofascore as apostas pendentes e liquida GREEN (saiu gol) ou RED (encerrou sem gol)."""
+    """Consulta na fonte do evento (Sofascore/API-Football/ESPN) as apostas pendentes e liquida GREEN/RED."""
     pendentes = gestor_apostas.listar_pendentes_com_event_id()
     atualizadas: List[Dict[str, Any]] = []
 
     for ap in pendentes:
         eid = int(ap["event_id"])
-        data = coletor._get_json(f"/event/{eid}")
-        if not data or not isinstance(data.get("event"), dict):
+        info = coletor.obter_status_evento_simples(eid)
+        if not info:
             continue
-        ev = data["event"]
-        status_type = str((ev.get("status") or {}).get("type") or "").lower()
-        h_g = int((ev.get("homeScore") or {}).get("current") or 0)
-        a_g = int((ev.get("awayScore") or {}).get("current") or 0)
-        total_atual = h_g + a_g
-        placar_atual = f"{h_g}-{a_g}"
+        status_type = str(info.get("status_tipo") or "").lower()
+        total_atual = int(info.get("total_gols") or 0)
+        placar_atual = str(info.get("placar") or "0-0")
         gols_entrada = int(ap.get("total_gols_entrada") or 0)
 
         novo_status = None

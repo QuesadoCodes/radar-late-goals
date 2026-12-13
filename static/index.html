@@ -1505,9 +1505,9 @@
         <div>
           <h1>Radar Late Goals (60' &amp; 70')</h1>
           <div class="brand-sub">
-            <span><span id="statusDot" class="status-dot"></span><span id="statusText">Conectando ao Sofascore...</span></span>
+            <span><span id="statusDot" class="status-dot"></span><span id="statusText">Conectando às fontes ao vivo...</span></span>
             <span class="num" id="lastUpdateText">Última leitura: --:--:--</span>
-            <span class="num" id="countdownText">Próximo ciclo: 30s</span>
+            <span class="num" id="countdownText">Auto-refresh: 60s</span>
           </div>
         </div>
       </div>
@@ -1517,6 +1517,26 @@
           <label for="bancaInput">Banca (R$)</label>
           <input id="bancaInput" class="banca-input num" type="number" min="10" step="50" value="2000" />
           <span id="unitDisplay" class="unit-tag num">1u = R$ 20,00</span>
+        </div>
+
+        <div class="control-group">
+          <label for="fonteSelect">Fonte</label>
+          <select id="fonteSelect">
+            <option value="auto">Auto (Sofa -&gt; API-FB -&gt; ESPN)</option>
+            <option value="sofascore">Sofascore</option>
+            <option value="api_football">API-Football</option>
+            <option value="espn">ESPN Pública (Grátis)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="refreshIntervalSelect">Auto</label>
+          <select id="refreshIntervalSelect">
+            <option value="60">60s</option>
+            <option value="90">90s</option>
+            <option value="120">120s</option>
+            <option value="0">Pausado</option>
+          </select>
         </div>
 
         <div class="control-group">
@@ -1578,6 +1598,9 @@
 
   <div id="errorBanner" class="error-banner">
     <div id="errorBannerText" class="error-banner-inner"></div>
+  </div>
+  <div id="fallbackBanner" class="error-banner">
+    <div id="fallbackBannerText" class="error-banner-inner" style="background: var(--cyan-dim); border-color: rgba(56,189,248,0.5); color: #bae6fd;"></div>
   </div>
 
   <main class="main-container">
@@ -1807,13 +1830,14 @@
   </div>
 
   <script>
-    const REFRESH_INTERVAL_SEC = 30;
-    let countdown = REFRESH_INTERVAL_SEC;
+    let refreshIntervalSec = 60;
+    let countdown = refreshIntervalSec;
     let soundEnabled = false;
     let audioCtx = null;
     let knownSignalIds = new Set();
     let isFirstLoad = true;
     let latestData = null;
+    let isTabHidden = document.visibilityState === "hidden";
 
     // Preserva odds digitadas, watchlist, apostas e análises IA por event_id entre atualizações de 30s
     const savedBookOdds = {};
@@ -1937,6 +1961,8 @@
     const bancaInput = document.getElementById("bancaInput");
     const unitDisplay = document.getElementById("unitDisplay");
     const cenarioFilter = document.getElementById("cenarioFilter");
+    const fonteSelect = document.getElementById("fonteSelect");
+    const refreshIntervalSelect = document.getElementById("refreshIntervalSelect");
     const soundToggleBtn = document.getElementById("soundToggleBtn");
     const soundBtnLabel = document.getElementById("soundBtnLabel");
     const refreshBtn = document.getElementById("refreshBtn");
@@ -2024,6 +2050,40 @@
         renderAll(latestData);
       }
     });
+
+    fonteSelect.addEventListener("change", () => {
+      try {
+        localStorage.setItem("radar_late_goals_fonte", fonteSelect.value);
+      } catch (_) {}
+      fetchRadares(true);
+    });
+
+    refreshIntervalSelect.addEventListener("change", () => {
+      const val = parseInt(refreshIntervalSelect.value, 10);
+      refreshIntervalSec = Number.isFinite(val) && val >= 0 ? val : 60;
+      countdown = refreshIntervalSec;
+      try {
+        localStorage.setItem("radar_late_goals_interval", String(refreshIntervalSec));
+      } catch (_) {}
+      updateCountdownLabel();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      isTabHidden = document.visibilityState === "hidden";
+      updateCountdownLabel();
+    });
+
+    function updateCountdownLabel() {
+      const el = document.getElementById("countdownText");
+      if (!el) return;
+      if (refreshIntervalSec === 0) {
+        el.textContent = "Auto-refresh: Pausado (manual)";
+      } else if (isTabHidden) {
+        el.textContent = `Auto-refresh: Pausado (aba oculta · ${refreshIntervalSec}s)`;
+      } else {
+        el.textContent = `Próximo ciclo: ${countdown}s`;
+      }
+    }
 
     refreshBtn.addEventListener("click", () => {
       fetchRadares(true);
@@ -2458,21 +2518,31 @@
           .join("");
       }
 
-      // Status e erros
+      // Status, fonte ativa e erros
       const statusDot = document.getElementById("statusDot");
       const statusText = document.getElementById("statusText");
       const errorBanner = document.getElementById("errorBanner");
       const errorBannerText = document.getElementById("errorBannerText");
+      const fallbackBanner = document.getElementById("fallbackBanner");
+      const fallbackBannerText = document.getElementById("fallbackBannerText");
+      const fonteLabel = data.status.fonte_label || "Multi-Fonte";
 
       if (data.status.erro) {
         statusDot.className = "status-dot offline";
-        statusText.textContent = "Falha na última coleta";
+        statusText.textContent = `Falha (${fonteLabel})`;
         errorBanner.classList.add("visible");
         errorBannerText.textContent = data.status.erro;
+        fallbackBanner.classList.remove("visible");
       } else {
         statusDot.className = "status-dot";
-        statusText.textContent = `Sofascore Online · Varredura #${data.status.total_varreduras}`;
+        statusText.textContent = `${fonteLabel} Online · Varredura #${data.status.total_varreduras}`;
         errorBanner.classList.remove("visible");
+        if (data.status.aviso_fallback) {
+          fallbackBanner.classList.add("visible");
+          fallbackBannerText.textContent = `Fallback ativo (${fonteLabel}): ${data.status.aviso_fallback}`;
+        } else {
+          fallbackBanner.classList.remove("visible");
+        }
       }
 
       if (data.status.atualizado_em) {
@@ -2490,7 +2560,8 @@
 
       try {
         const wlParam = watchlistIds.size > 0 ? `&watchlist=${Array.from(watchlistIds).join(",")}` : "";
-        const resp = await fetch(`/api/radares?forcar=${forcar ? "true" : "false"}${wlParam}`, { cache: "no-store" });
+        const fonteParam = `&fonte=${encodeURIComponent(fonteSelect.value || "auto")}`;
+        const resp = await fetch(`/api/radares?forcar=${forcar ? "true" : "false"}${fonteParam}${wlParam}`, { cache: "no-store" });
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status}`);
         }
@@ -2527,7 +2598,8 @@
         document.getElementById("errorBannerText").textContent = `Não foi possível consultar /api/radares: ${err.message}`;
       } finally {
         refreshBtn.disabled = false;
-        countdown = REFRESH_INTERVAL_SEC;
+        countdown = refreshIntervalSec;
+        updateCountdownLabel();
       }
     }
 
@@ -2882,24 +2954,39 @@
       }
     }
 
-    // Restaura banca salva
+    // Restaura banca, fonte e intervalo de auto-refresh salvos
     try {
       const savedBanca = localStorage.getItem("radar_late_goals_banca");
       if (savedBanca && parseFloat(savedBanca) > 0) {
         bancaInput.value = savedBanca;
       }
+      const savedFonte = localStorage.getItem("radar_late_goals_fonte");
+      if (savedFonte && ["auto", "sofascore", "api_football", "espn"].includes(savedFonte)) {
+        fonteSelect.value = savedFonte;
+      }
+      const savedInt = localStorage.getItem("radar_late_goals_interval");
+      if (savedInt !== null && ["0", "60", "90", "120"].includes(savedInt)) {
+        refreshIntervalSelect.value = savedInt;
+        refreshIntervalSec = parseInt(savedInt, 10);
+        countdown = refreshIntervalSec;
+      }
     } catch (_) {}
     updateUnitDisplay();
+    updateCountdownLabel();
     carregarHistoricoApostas();
 
-    // Auto-refresh a cada 30 segundos
+    // Auto-refresh inteligente: só conta quando não está pausado e a aba está visível
     setInterval(() => {
+      if (refreshIntervalSec === 0 || isTabHidden) {
+        updateCountdownLabel();
+        return;
+      }
       countdown -= 1;
       if (countdown <= 0) {
-        countdown = REFRESH_INTERVAL_SEC;
+        countdown = refreshIntervalSec;
         fetchRadares(true);
       }
-      document.getElementById("countdownText").textContent = `Próximo ciclo: ${countdown}s`;
+      updateCountdownLabel();
     }, 1000);
 
     // Primeira carga imediata
